@@ -1,0 +1,113 @@
+@import "tailwindcss";
+
+:root {
+  --background: #f1f0eb;
+  --foreground: #11110f;
+  --paper: #faf9f4;
+  --ink: #11110f;
+  --muted: #6d6c65;
+  --line: #cfcec6;
+  --signal: #dfff45;
+  --signal-dark: #b9df16;
+  --font-sans: var(--font-sans-google), "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-serif: var(--font-serif-google), "Playfair Display", Georgia, serif;
+  --font-mono: var(--font-mono-google), "JetBrains Mono", monospace;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-sans);
+  --font-serif: var(--font-serif);
+  --font-mono: var(--font-mono);
+  --color-slate-50: #f7f6f1;
+  --color-slate-100: #ebeae4;
+  --color-slate-200: #d5d4cc;
+  --color-slate-300: #b8b7af;
+  --color-slate-400: #8d8c84;
+  --color-slate-500: #6d6c65;
+  --color-slate-600: #53524d;
+  --color-slate-700: #3b3a36;
+  --color-slate-800: #282824;
+  --color-slate-900: #191917;
+  --color-slate-950: #11110f;
+  --color-teal-50: #f6ffd8;
+  --color-teal-100: #ecff9c;
+  --color-teal-200: #dfff45;
+  --color-teal-300: #d1f62d;
+  --color-teal-400: #b9df16;
+  --color-teal-500: #94b60c;
+  --color-teal-600: #718b08;
+  --color-teal-700: #4f6205;
+  --color-teal-800: #354303;
+  --color-teal-900: #222b02;
+  --color-teal-950: #151b01;
+}
+
+* { border-color: var(--line); }
+html { scroll-behavior: smooth; }
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+::selection { background: var(--signal); color: var(--ink); }
+
+button, a, input, select, textarea {
+  transition: border-color 160ms ease, background-color 160ms ease,
+    color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+  font-family: inherit;
+}
+
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.editorial-grid {
+  background-image: linear-gradient(rgba(255,255,255,.11) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.11) 1px, transparent 1px);
+  background-size: min(12.5vw, 180px) min(12.5vw, 180px);
+}
+
+.paper-grid {
+  background-image: linear-gradient(rgba(17,17,15,.055) 1px, transparent 1px), linear-gradient(90deg, rgba(17,17,15,.055) 1px, transparent 1px);
+  background-size: 72px 72px;
+}
+
+.artisan-paper-grid {
+  background-image:
+    linear-gradient(rgba(30, 58, 43, 0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(30, 58, 43, 0.035) 1px, transparent 1px);
+  background-size: 64px 64px;
+}
+
+.artisan-panel {
+  border: 1px solid rgba(30, 58, 43, 0.15);
+  background-color: rgba(250, 246, 238, 0.88);
+  backdrop-filter: blur(8px);
+  border-radius: 0.5rem;
+  box-shadow: 0 4px 20px -4px rgba(30, 58, 43, 0.06);
+}
+
+.display-title { font-size: clamp(3.4rem, 8.2vw, 8.5rem); font-weight: 800; letter-spacing: -.075em; line-height: .82; }
+.editorial-serif { font-family: var(--font-serif); font-style: italic; font-weight: 400; }
+.hairline-top { border-top: 1px solid currentColor; }
+
+@layer components {
+  .page-shell { @apply mx-auto w-full max-w-[1440px] px-5 sm:px-8 lg:px-10; }
+  .eyebrow { @apply inline-block text-xs font-semibold tracking-wide text-[#1E3A2B]; }
+  .button-primary { @apply inline-flex min-h-11 items-center justify-center rounded-md border border-black bg-black px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#2a2a26] disabled:cursor-not-allowed disabled:opacity-50; }
+  .button-secondary { @apply inline-flex min-h-11 items-center justify-center rounded-md border border-black/25 bg-transparent px-6 py-2.5 text-sm font-semibold text-black hover:border-black hover:bg-white disabled:cursor-not-allowed disabled:opacity-50; }
+  .field { @apply min-h-12 w-full rounded-none border-0 border-b border-black/35 bg-transparent px-0 text-black outline-none placeholder:text-black/35 focus:border-black focus:ring-0; }
+  textarea.field { @apply border border-black/25 bg-white/60 px-4; }
+  select.field { @apply pr-8; }
+  .field-error { @apply block text-sm font-bold text-red-700; }
+  .panel { @apply border border-black/15 bg-[#faf9f4] p-6 shadow-none sm:p-7; border-radius: .25rem; }
+  .dark-panel { @apply border border-white/20 bg-black text-white; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
+}

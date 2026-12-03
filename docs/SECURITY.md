@@ -1,0 +1,30 @@
+# Arth security notes
+
+What is built in, what is checked by tests, and what is still open.
+
+## In place (tested)
+
+| Area | Control | Where |
+|---|---|---|
+| Access | Every business lookup filters by the signed-in owner and returns "not found" for someone else's id, so ids cannot be probed | `src/lib/cashflow/access.ts` |
+| Consent | A lender file needs a live grant for that recipient and scope; revoked or expired grants fail | `src/lib/cashflow/access.ts` |
+| Uploads | File type is decided from the bytes (PDF, PNG, JPEG, or plain text CSV); disguised executables and archives are refused; size limits; file name never used as a path | `src/lib/security/upload.ts` |
+| Exports | Spreadsheet formula injection is neutralised in every exported text cell | `src/lib/security/csv-safe.ts` |
+| AI privacy | Payer names become "Payer 1, 2..."; phone, account, UPI and email identifiers are removed before text goes to an outside provider | `src/lib/security/pseudonymize.ts` |
+| AI honesty | Replies must match a schema; explanations may use only figures we computed; statement rows must reconcile with printed balances | `src/lib/ai/` |
+| Fairness | The score cannot receive gender, caste, religion, name, age or PIN code; a test records every field it reads | `src/lib/cashflow/score.ts` |
+| Abuse | Sliding-window rate limits on reading, saving, sample data and edits; caps of 5 businesses per user and 20,000 transactions per business | `src/lib/security/limits.ts`, `src/app/(applicant)/business/actions.ts` |
+| Owner control | Owner sees and corrects what was read before it is saved; can withdraw any permission; can delete a business and all its data (cascade) | `src/app/(applicant)/business/` |
+| AI file reading | PDFs and photos go to an outside AI only when the owner ticks a box for that file, and rows are re-validated on save | `src/app/(applicant)/business/actions.ts` |
+| Webhooks | WhatsApp requests are signature-checked and rejected in production without a secret | `src/lib/whatsapp/verify.ts` |
+| Browser | nosniff, no framing, strict referrer, restricted permissions, HSTS | `next.config.ts` |
+| Secrets | `.env` in any spelling is git-ignored; API keys are sent in headers, never in URLs; errors name the provider only, never the content | `.gitignore`, `src/lib/ai/` |
+
+## To do before real use
+
+- Rate limits cover upload reading, saving, sample data and edits. Login attempts are not limited yet.
+- A shared store for rate limits if the app runs on more than one server.
+- A Content-Security-Policy tuned to the app's scripts (needs testing in a browser).
+- Free AI tiers may train on submitted text. Use synthetic statements only until a paid or no-training plan is in place.
+- Encrypt statement rows at rest or rely on the database provider's encryption; decide data retention (delete after a set period).
+- Independent review before any real customer data.
