@@ -20,6 +20,7 @@ What is built in, what is checked by tests, and what is still open.
 | Browser | nosniff, no framing, strict referrer, restricted permissions, HSTS | `next.config.ts` |
 | Sign-in | 5 wrong passwords lock that account for 15 minutes; one address gets 30 attempts per 15 minutes; locked and wrong look the same to the caller; unknown emails cost the same time as known ones; registration is 5 per hour per address | `src/lib/security/login-guard.ts`, `src/auth.ts` |
 | Content-Security-Policy | No plugins, no framing, forms only to this site, connections only to this site, images only from this site, OpenStreetMap tiles and Cloudinary | `src/lib/security/csp.ts` |
+| Retention | A daily job (`/api/cron/retention`, bearer `CRON_SECRET`, refuses if unset or short) deletes answered agent reminders after 180 days, unanswered after 60, access logs and ended consents after 365, AI cache after 30. Returns counts only. Statement data is the owner's to delete and is not purged | `src/lib/retention.ts` |
 | Secrets | `.env` in any spelling is git-ignored; API keys are sent in headers, never in URLs; errors name the provider only, never the content | `.gitignore`, `src/lib/ai/` |
 
 ## To do before real use
@@ -27,7 +28,7 @@ What is built in, what is checked by tests, and what is still open.
 - A shared store for rate limits and login lockouts if the app runs on more than one server (they are in memory per server today).
 - Check the Content-Security-Policy in a real browser after the first deployment. If anything is blocked, set `CSP_REPORT_ONLY=true` while fixing it, then remove it.
 - Free AI tiers may train on submitted text. Use synthetic statements only until a paid or no-training plan is in place.
-- Encrypt statement rows at rest or rely on the database provider's encryption; decide data retention (delete after a set period).
+- Encrypt statement rows at rest or rely on the database provider's encryption (Neon encrypts at rest).
 - Independent review before any real customer data.
 
 ## Owner-approved reminders (agent actions)
