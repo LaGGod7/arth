@@ -5,8 +5,10 @@ const mocks = vi.hoisted(() => ({ findUnique: vi.fn(), create: vi.fn(), signIn: 
 vi.mock("next-auth", async () => ({ AuthError: (await import("@auth/core/errors")).AuthError }));
 vi.mock("@/lib/prisma", () => ({ prisma: { user: { findUnique: mocks.findUnique, create: mocks.create } } }));
 vi.mock("@/auth", () => ({ signIn: mocks.signIn, signOut: vi.fn() }));
+vi.mock("next/headers", () => ({ headers: async () => new Headers({ "x-forwarded-for": "203.0.113.7" }) }));
 
 import { loginAction, registerAction } from "@/app/actions/auth";
+import { loginGuard } from "@/lib/security/login-guard";
 
 beforeEach(() => vi.resetAllMocks());
 
@@ -51,4 +53,13 @@ it("keeps registration query failures inside the form", async () => {
   mocks.findUnique.mockRejectedValue(new Error("database unavailable"));
   expect(await registerAction(undefined, credentials())).toEqual({ message: "The account could not be created. Please try again." });
   expect(mocks.create).not.toHaveBeenCalled();
+});
+
+it("tells a locked-out account to wait, without trying the password", async () => {
+  const data = credentials();
+  data.set("email", "locked@example.invalid");
+  for (let i = 0; i < 5; i++) loginGuard.recordFailure("locked@example.invalid");
+  expect(await loginAction(undefined, data)).toEqual({ message: "Too many attempts. Please wait a few minutes and try again." });
+  expect(mocks.signIn).not.toHaveBeenCalled();
+  expect(mocks.findUnique).not.toHaveBeenCalled();
 });

@@ -18,13 +18,14 @@ What is built in, what is checked by tests, and what is still open.
 | AI file reading | PDFs and photos go to an outside AI only when the owner ticks a box for that file, and rows are re-validated on save | `src/app/(applicant)/business/actions.ts` |
 | Webhooks | WhatsApp requests are signature-checked and rejected in production without a secret | `src/lib/whatsapp/verify.ts` |
 | Browser | nosniff, no framing, strict referrer, restricted permissions, HSTS | `next.config.ts` |
+| Sign-in | 5 wrong passwords lock that account for 15 minutes; one address gets 30 attempts per 15 minutes; locked and wrong look the same to the caller; unknown emails cost the same time as known ones; registration is 5 per hour per address | `src/lib/security/login-guard.ts`, `src/auth.ts` |
+| Content-Security-Policy | No plugins, no framing, forms only to this site, connections only to this site, images only from this site, OpenStreetMap tiles and Cloudinary | `src/lib/security/csp.ts` |
 | Secrets | `.env` in any spelling is git-ignored; API keys are sent in headers, never in URLs; errors name the provider only, never the content | `.gitignore`, `src/lib/ai/` |
 
 ## To do before real use
 
-- Rate limits cover upload reading, saving, sample data and edits. Login attempts are not limited yet.
-- A shared store for rate limits if the app runs on more than one server.
-- A Content-Security-Policy tuned to the app's scripts (needs testing in a browser).
+- A shared store for rate limits and login lockouts if the app runs on more than one server (they are in memory per server today).
+- Check the Content-Security-Policy in a real browser after the first deployment. If anything is blocked, set `CSP_REPORT_ONLY=true` while fixing it, then remove it.
 - Free AI tiers may train on submitted text. Use synthetic statements only until a paid or no-training plan is in place.
 - Encrypt statement rows at rest or rely on the database provider's encryption; decide data retention (delete after a set period).
 - Independent review before any real customer data.

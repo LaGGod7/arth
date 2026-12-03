@@ -1,6 +1,7 @@
 "use server";
 
 import { hash } from "bcryptjs";
+import { headers } from "next/headers";
 import { AuthError } from "next-auth";
 import { z } from "zod";
 
@@ -8,6 +9,11 @@ import { signIn, signOut } from "@/auth";
 import { UserRole } from "@/generated/prisma/enums";
 import { prisma } from "@/lib/prisma";
 import { loginDestination } from "@/lib/auth/roles";
+import { createRateLimiter } from "@/lib/security/rate-limit";
+import { clientIp, loginGuard } from "@/lib/security/login-guard";
+
+const registerLimiter = createRateLimiter({ limit: 5, windowMs: 60 * 60_000 });
+const TOO_MANY = "Too many attempts. Please wait a few minutes and try again.";
 
 const loginSchema = z.object({
   email: z.string().trim().toLowerCase().email("Enter a valid email address"),
@@ -35,6 +41,10 @@ export async function loginAction(
   if (!parsed.success) {
     return { errors: parsed.error.flatten().fieldErrors };
   }
+
+  // Peek only: the sign-in itself counts the attempt. A locked account or busy address gets one plain message.
+  const ip = clientIp(await headers());
+  if (!loginGuard.peek(parsed.data.email, ip).allowed) return { message: TOO_MANY };
 
   let account;
   try {
@@ -72,6 +82,8 @@ export async function registerAction(
   if (!parsed.success) {
     return { errors: parsed.error.flatten().fieldErrors };
   }
+
+  if (!registerLimiter.check(clientIp(await headers())).allowed) return { message: TOO_MANY };
 
   try {
     const existing = await prisma.user.findUnique({
