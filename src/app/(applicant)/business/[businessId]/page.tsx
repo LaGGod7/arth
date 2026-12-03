@@ -1,8 +1,15 @@
+import { cookies } from "next/headers";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { addRuleAction, deleteBusinessAction, grantConsentAction, revokeConsentAction } from "@/app/(applicant)/business/actions";
+import { addRuleAction, decideAgentActionAction, deleteBusinessAction, grantConsentAction, revokeConsentAction } from "@/app/(applicant)/business/actions";
+import { prismaAgentStore } from "@/lib/agent/prisma-store";
+import { monthsBetween } from "@/lib/agent/plan";
+import { refreshProposals } from "@/lib/agent/service";
+import type { ReminderLanguage } from "@/lib/agent/templates";
+import { AgentApprovals } from "@/components/business/AgentApprovals";
 import { StatementUpload } from "@/components/business/StatementUpload";
+import { LANGUAGE_COOKIE, isLocale } from "@/lib/i18n";
 import { requireApplicant } from "@/lib/auth/guards";
 import { BusinessNotFoundError, requireOwnedBusiness } from "@/lib/cashflow/access";
 import { computeProfile } from "@/lib/cashflow/profile";
@@ -23,6 +30,10 @@ const notices: Record<string, string> = {
   "consent-revoked": "Permission withdrawn.",
   "delete-mismatch": "The name did not match, so nothing was deleted.",
   "slow-down": "You are doing that too fast. Please wait a few minutes.",
+  "reminder-sent": "Reminder sent.",
+  "reminder-rejected": "Okay, that reminder will not be sent.",
+  "reminder-done": "That reminder was already handled.",
+  "reminder-failed": "The reminder could not be sent. See the reason below.",
 };
 
 const verdictText = {
@@ -72,6 +83,27 @@ export default async function BusinessPage({
   }
   const toSort = [...unsorted.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
   const now = new Date();
+
+  const [owner, language] = await Promise.all([
+    prisma.user.findUnique({ where: { id: user.id }, select: { phone: true } }),
+    cookies().then((c) => c.get(LANGUAGE_COOKIE)?.value),
+  ]);
+  const reminderLanguage: ReminderLanguage = isLocale(language) ? language : "en";
+  const activeConsents = consents.filter((c) => !c.revokedAt && c.expiresAt > now).sort((a, b) => a.expiresAt.getTime() - b.expiresAt.getTime());
+  await refreshProposals({
+    store: prismaAgentStore,
+    businessId,
+    shopName: business.name,
+    language: reminderLanguage,
+    snapshot: {
+      now,
+      latestTransaction: metrics ? new Date(`${metrics.windowEnd}T00:00:00Z`) : null,
+      monthsCovered: metrics ? monthsBetween(new Date(`${metrics.windowStart}T00:00:00Z`), new Date(`${metrics.windowEnd}T00:00:00Z`)) : 0,
+      nextConsentExpiry: activeConsents[0]?.expiresAt ?? null,
+      recipient: activeConsents[0]?.recipient ?? null,
+    },
+  });
+  const agentActions = await prismaAgentStore.history(businessId);
 
   return (
     <div className="relative z-10 mx-auto max-w-4xl space-y-8 px-4 py-8">
@@ -166,6 +198,8 @@ export default async function BusinessPage({
           </section>
         </>
       ) : null}
+
+      <AgentApprovals businessId={businessId} actions={agentActions} hasPhone={Boolean(owner?.phone)} decide={decideAgentActionAction} />
 
       <section aria-labelledby="consent" className={card}>
         <h2 id="consent" className="text-lg font-semibold">4. Who may see this</h2>

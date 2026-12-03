@@ -12,6 +12,9 @@ import { SYNTHETIC_SHOPS, generateShopStatement } from "@/lib/cashflow/synthetic
 import type { StatementRow } from "@/lib/cashflow/types";
 import { MAX_BUSINESSES_PER_USER, businessSchema, consentSchema, ruleSchema, statementRowsSchema } from "@/lib/cashflow/validation";
 import { getProviderAiService } from "@/lib/ai";
+import { AgentError, decideAction } from "@/lib/agent/service";
+import { prismaAgentStore } from "@/lib/agent/prisma-store";
+import { whatsappReminderSender } from "@/lib/agent/sender";
 import { prisma } from "@/lib/prisma";
 import { demoLimiter, mutateLimiter, previewLimiter, saveLimiter } from "@/lib/security/limits";
 import { validateStatementUpload } from "@/lib/security/upload";
@@ -188,4 +191,30 @@ export async function deleteBusinessAction(formData: FormData): Promise<void> {
   await prisma.business.deleteMany({ where: { id: businessId, ownerId: user.id } });
   revalidatePath("/business");
   redirect("/business?notice=deleted");
+}
+
+/** The owner approves or rejects one suggested reminder. Ownership is proven first; the id alone grants nothing. */
+export async function decideAgentActionAction(formData: FormData): Promise<void> {
+  const user = await requireApplicant();
+  const businessId = String(formData.get("businessId") ?? "");
+  await ownedOrNotFound(user.id, businessId);
+  if (!mutateLimiter.check(user.id).allowed) redirect(`/business/${businessId}?notice=slow-down`);
+  const decision = formData.get("decision") === "approve" ? "approve" : "reject";
+  const owner = await prisma.user.findUnique({ where: { id: user.id }, select: { phone: true } });
+  let notice = "reminder-failed";
+  try {
+    const result = await decideAction({
+      store: prismaAgentStore,
+      businessId,
+      actionId: String(formData.get("actionId") ?? ""),
+      decision,
+      ownerPhone: owner?.phone ?? null,
+      sender: whatsappReminderSender,
+    });
+    notice = result === "sent" ? "reminder-sent" : result === "rejected" ? "reminder-rejected" : result === "already-decided" ? "reminder-done" : "reminder-failed";
+  } catch (error) {
+    if (!(error instanceof AgentError)) throw error;
+  }
+  revalidatePath(`/business/${businessId}`);
+  redirect(`/business/${businessId}?notice=${notice}`);
 }

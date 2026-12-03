@@ -28,3 +28,14 @@ What is built in, what is checked by tests, and what is still open.
 - Free AI tiers may train on submitted text. Use synthetic statements only until a paid or no-training plan is in place.
 - Encrypt statement rows at rest or rely on the database provider's encryption; decide data retention (delete after a set period).
 - Independent review before any real customer data.
+
+## Owner-approved reminders (agent actions)
+
+- Rules decide what to suggest; no AI writes any message. Wording comes from fixed templates (English, Hindi, Kannada) and the only values inserted are a shop name, a lender name, a date and a number, all cleaned first.
+- A suggestion is stored with its exact message. Nothing is sent until the owner presses approve, and the message sent is the stored one.
+- Messages go only to the phone number on the owner's own profile, never to a number supplied in a request.
+- Approve is a single atomic step (`PROPOSED` to `SENT` by one conditional update), so a double click or two tabs send once.
+- Every action is looked up inside the owner's own business; another business's action id is treated as not found.
+- Limits: a reminder of one kind waits 7 days after the last one, stops after 3 sent, and is not suggested again for 14 days after the owner says no.
+- Failure reasons are stored as short codes only, so a provider error carrying a token or URL is never written to the database or shown.
+- With no WhatsApp credentials, sending fails with a plain message. Set `ENABLE_WHATSAPP_SIMULATOR="true"` to record a clearly labelled demo send instead.

@@ -283,6 +283,7 @@ model Business {
   profiles     CashflowProfile[]
   rules        CategoryRule[]
   accessLogs   ConsentAccessLog[]
+  agentActions AgentAction[]
 
   @@index([ownerId])
   @@map("businesses")
@@ -521,4 +522,40 @@ model AshaCase {
   @@index([workerId, updatedAt])
   @@index([workerId, followUpAt])
   @@map("asha_cases")
+}
+
+enum AgentActionKind {
+  STATEMENT_STALE
+  STATEMENT_SHORT
+  CONSENT_EXPIRING
+}
+
+enum AgentActionStatus {
+  PROPOSED
+  SENT
+  FAILED
+  REJECTED
+}
+
+// A step the agent suggests (a reminder to the owner). Nothing leaves the system until the owner approves it.
+// The message text is built from a fixed template and stored, so the owner approves exactly what is sent.
+model AgentAction {
+  id         String            @id @default(cuid())
+  businessId String            @map("business_id")
+  kind       AgentActionKind
+  reason     String
+  language   String            @default("en")
+  message    String
+  status     AgentActionStatus @default(PROPOSED)
+  channel    String?
+  attempts   Int               @default(0)
+  proposedAt DateTime          @default(now()) @map("proposed_at")
+  decidedAt  DateTime?         @map("decided_at")
+  sentAt     DateTime?         @map("sent_at")
+  lastError  String?           @map("last_error")
+
+  business Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@index([businessId, proposedAt])
+  @@map("agent_actions")
 }
