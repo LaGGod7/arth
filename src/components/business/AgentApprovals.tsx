@@ -1,3 +1,4 @@
+import { T } from "@/components/language/LanguageProvider";
 import type { StoredAction } from "@/lib/agent/service";
 
 const card = "rounded-lg border border-[#191917]/15 bg-white/80 p-4";
@@ -33,39 +34,46 @@ export function AgentApprovals({
 
   return (
     <section aria-labelledby="reminders" className={card}>
-      <h2 id="reminders" className="text-lg font-semibold">Reminders waiting for you</h2>
+      <h2 id="reminders" className="text-lg font-semibold"><T>Reminders waiting for you</T></h2>
       <p className="mt-1 text-sm text-[#191917]/80">
-        Arth notices what is missing and suggests a reminder. It is sent to your own WhatsApp number only after you approve it, and the message is exactly what you see here.
+        <T>Arth notices what is missing and suggests a reminder. It is sent to your own WhatsApp number only after you approve it, and the message is exactly what you see here.</T>
       </p>
-      {!hasPhone ? <p className="mt-2 text-sm text-[#9B2C1F]">Add a phone number to your profile to receive reminders on WhatsApp.</p> : null}
+      {!hasPhone ? <p className="mt-2 text-sm text-[#9B2C1F]"><T>Add a phone number to your profile to receive reminders on WhatsApp.</T></p> : null}
 
       {waiting.length ? (
         <ul className="mt-3 space-y-3">
           {waiting.map((a) => (
             <li key={a.id} className="rounded-md border border-[#191917]/15 p-3">
-              <p className="font-medium">{kindTitle[a.kind]}</p>
-              <p className="text-sm text-[#191917]/70">Why: {a.reason}</p>
+              <p className="font-medium"><T>{kindTitle[a.kind]}</T></p>
+              <p className="text-sm text-[#191917]/70"><T>Why</T>: <T>{a.reason}</T></p>
               <blockquote lang={a.language} className="mt-2 border-l-4 border-[#1E3A2B]/40 pl-3 text-sm">{a.message}</blockquote>
               <form action={decide} className="mt-3 flex flex-wrap gap-3">
                 <input type="hidden" name="businessId" value={businessId} />
                 <input type="hidden" name="actionId" value={a.id} />
-                <button type="submit" name="decision" value="approve" className="rounded-md bg-[#1E3A2B] px-4 py-2 text-sm font-medium text-white">Approve and send</button>
-                <button type="submit" name="decision" value="reject" className="rounded-md border border-[#191917]/30 px-4 py-2 text-sm">Do not send</button>
+                <button type="submit" name="decision" value="approve" className="rounded-md bg-[#1E3A2B] px-4 py-2 text-sm font-medium text-white"><T>Approve and send</T></button>
+                <button type="submit" name="decision" value="reject" className="rounded-md border border-[#191917]/30 px-4 py-2 text-sm"><T>Do not send</T></button>
               </form>
             </li>
           ))}
         </ul>
       ) : (
-        <p className="mt-3 text-sm text-[#191917]/70">Nothing needs your attention right now.</p>
+        <p className="mt-3 text-sm text-[#191917]/70"><T>Nothing needs your attention right now.</T></p>
       )}
 
       {done.length ? (
         <details className="mt-4 text-sm">
-          <summary className="cursor-pointer font-medium">Recent reminders</summary>
+          <summary className="cursor-pointer font-medium"><T>Recent reminders</T></summary>
           <ul className="mt-2 space-y-1">
             {done.map((a) => (
               <li key={a.id}>
-                {kindTitle[a.kind]} · {a.status === "SENT" ? `sent${a.channel === "simulated" ? " (demo, not a real message)" : ""} ${a.sentAt ? when(a.sentAt) : ""}` : a.status === "REJECTED" ? "you chose not to send" : `not sent. ${failureText[a.lastError ?? ""] ?? "Please try again later."}`}
+                <T>{kindTitle[a.kind]}</T> ·{" "}
+                {a.status === "SENT" ? (
+                  <><T>{a.channel === "simulated" ? "sent (demo, not a real message)" : "sent"}</T> {a.sentAt ? when(a.sentAt) : ""}</>
+                ) : a.status === "REJECTED" ? (
+                  <T>you chose not to send</T>
+                ) : (
+                  <><T>not sent</T>. <T>{failureText[a.lastError ?? ""] ?? "Please try again later."}</T></>
+                )}
               </li>
             ))}
           </ul>

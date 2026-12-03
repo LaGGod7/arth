@@ -1,4 +1,5 @@
 export const languages = { en: "English", kn: "ಕನ್ನಡ", hi: "हिन्दी" } as const;
+import { cashflowMessages, cashflowPatterns } from "@/lib/i18n-cashflow";
 export type Locale = keyof typeof languages;
 export const LANGUAGE_COOKIE = "arth-language";
 export function isLocale(value: unknown): value is Locale { return typeof value === "string" && Object.hasOwn(languages, value); }
@@ -155,6 +156,8 @@ export const messages: Record<string, readonly [string, string]> = {
   "UPLOADED": ["ಅಪ್‌ಲೋಡ್ ಆಗಿದೆ", "अपलोड किया गया"], "PROCESSING": ["ಪ್ರಕ್ರಿಯೆಯಲ್ಲಿದೆ", "प्रक्रिया जारी है"], "FAILED": ["ವಿಫಲವಾಗಿದೆ", "विफल"],
 };
 
+Object.assign(messages, cashflowMessages);
+
 export function translate(locale: Locale, text: string): string {
   if (locale === "en") return text;
   const key = text.replace(/\s+/g, " ").trim();
@@ -164,6 +167,10 @@ export function translate(locale: Locale, text: string): string {
   if (documents) return (documents[1] ?? "") + (locale === "kn" ? `${documents[3]} ಅಗತ್ಯ ದಾಖಲೆಗಳಲ್ಲಿ ${documents[2]} ಹೊಂದಿವೆ` : `${documents[3]} ज़रूरी दस्तावेज़ों में से ${documents[2]} मिले`);
   const files = /^(\d+) files saved$/.exec(key);
   if (files) return locale === "kn" ? `${files[1]} ಫೈಲ್‌ಗಳನ್ನು ಉಳಿಸಲಾಗಿದೆ` : `${files[1]} फ़ाइलें सहेजी गईं`;
+  for (const [pattern, build] of cashflowPatterns) {
+    const hit = pattern.exec(key);
+    if (hit) return build(locale, hit.slice(1));
+  }
   const translated = messages[key]?.[locale === "kn" ? 0 : 1];
   return translated ?? text;
 }
