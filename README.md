@@ -6,7 +6,7 @@ Arth helps small businesses (MSMEs) reach formal credit and the schemes meant fo
 
 Built for the Tech4Bharat x GAVS 2026 hackathon, problem statement 3.2 (MSME finance and compliance).
 
-> Status: prototype, phase 1. The platform base is in place. The cash-flow, risk and agent modules are planned and described in [`docs/CASHFLOW_SYSTEM.md`](docs/CASHFLOW_SYSTEM.md). Nothing in this README claims a feature that is not in the code.
+> Status: working prototype. The cash-flow engine, readiness score, lender file, consent ledger and owner-approved WhatsApp reminders are built and covered by tests (see [`docs/CASHFLOW_SYSTEM.md`](docs/CASHFLOW_SYSTEM.md)). It has not yet been run against a live production host or reviewed by an independent security reviewer. Nothing in this README claims a feature that is not in the code.
 
 ## What works today
 
@@ -24,9 +24,20 @@ Built for the Tech4Bharat x GAVS 2026 hackathon, problem statement 3.2 (MSME fin
 
 Status transitions: SUBMITTED to UNDER_REVIEW or REJECTED; UNDER_REVIEW to APPROVED or REJECTED; APPROVED to DISBURSED; REJECTED back to UNDER_REVIEW.
 
-## Planned (not built yet)
+## Cash-flow to lender file
 
-UPI and ledger ingestion, cash-flow profile, risk scorecard with a counterfactual fairness test, CGTMSE and Stand-Up India rules, agent orchestrator with step trace and owner approvals, per-source consent ledger, lender-ready file, Account Aggregator adapter. See [`docs/CASHFLOW_SYSTEM.md`](docs/CASHFLOW_SYSTEM.md).
+| Step | What it does |
+| --- | --- |
+| Statement in | CSV, or PDF and photo with explicit consent; rows are checked against printed balances and the owner confirms what was read |
+| Cash-flow profile | Monthly inflow and outflow, customer concentration, EMI the business can carry |
+| Readiness score | Plain-language reasons; it guides the owner and never rejects anyone |
+| Guarantee and schemes | CGTMSE shown as the lender's guarantee; Stand-Up India matched through applicant tags and a new-venture flag asked in the eligibility form |
+| Consent | Per-lender grants with an expiry, a withdrawal button and an access log |
+| Lender file | PDF and JSON for the lender |
+| Reminders | Rules propose a WhatsApp reminder, the owner approves it, it goes to the owner's own phone from a fixed template |
+| Languages | Cash-flow screens in English, Kannada and Hindi |
+
+Not built: Account Aggregator adapter, a risk model with a counterfactual fairness test, a Kannada-capable PDF font.
 
 ## Architecture
 
@@ -47,6 +58,8 @@ npm run db:seed
 npm run dev
 ```
 
+Demo data: `DEMO_EMAIL=you@example.com DEMO_PASSWORD='12+ characters' npm run demo:seed` creates an account with three invented shops. Check a deployment's settings with `npm run env:check`.
+
 Optional full branch directory: `powershell -File scripts/download-location-data.ps1`, then `npm run db:locations`.
 
 Node 22.12+ is required.
@@ -57,7 +70,7 @@ Node 22.12+ is required.
 npm test
 ```
 
-There are 30 test files. Most run offline in mock mode. Some suites import the generated Prisma client, so run `npm run db:generate` first.
+There are about 40 test files. Most run offline in mock mode. Some suites import the generated Prisma client, so run `npm run db:generate` first.
 
 ## Security notes
 
@@ -70,6 +83,12 @@ There are 30 test files. Most run offline in mock mode. Some suites import the g
 
 Open **Cash flow** in the menu (`/business`). An owner adds a business, uploads a bank or UPI statement (CSV, or PDF and photo with explicit consent), checks what was read, and then sees monthly figures, the EMI they can carry, a readiness score with plain reasons, and CGTMSE guarantee information. Sample shops with invented statements are one click away for demos. Permissions to a lender are recorded and can be withdrawn; a business and all its data can be deleted. Logic lives in `src/lib/cashflow/`, security helpers in `src/lib/security/`, and the notes in [`docs/SECURITY.md`](docs/SECURITY.md).
 
+## Operations
+
+- Sign-in lockout, sign-up limit, Content-Security-Policy and a daily retention job are in place; see [`docs/SECURITY.md`](docs/SECURITY.md).
+- `GET /api/health` reports whether the database answers.
+- Deploy steps for Vercel and Neon: [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md). Demo video plan: [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md).
+
 ## Known gaps
 
 - The logo image files still show the previous artwork and need replacing (`public/images/arth-*`).
@@ -79,7 +98,8 @@ Open **Cash flow** in the menu (`/business`). An owner adds a business, uploads 
 ## Docs
 
 - [`docs/SECURITY.md`](docs/SECURITY.md): what is protected and what is still open.
-- [`docs/CASHFLOW_SYSTEM.md`](docs/CASHFLOW_SYSTEM.md): how the cash-flow system will work, step by step.
+- [`docs/CASHFLOW_SYSTEM.md`](docs/CASHFLOW_SYSTEM.md): how the cash-flow system works, step by step.
+- [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) and [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md).
 - [`AI_SERVICE_README.md`](AI_SERVICE_README.md): contract with the AI service.
 - [`LOCATION_DIRECTORY.md`](LOCATION_DIRECTORY.md): bank and place directory import.
 - [`IMPLEMENTATION_PHASES.md`](IMPLEMENTATION_PHASES.md): original delivery roadmap.
