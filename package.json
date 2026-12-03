@@ -17,7 +17,8 @@
     "db:seed": "prisma db seed",
     "db:studio": "prisma studio",
     "db:locations": "tsx scripts/import-location-directory.ts",
-    "ai:check": "tsx scripts/ai-check.ts"
+    "ai:check": "tsx scripts/ai-check.ts",
+    "env:check": "tsx scripts/env-check.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.0",
