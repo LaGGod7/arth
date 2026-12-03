@@ -69,6 +69,7 @@ export default async function SchemesPage({
             gender: application.gender,
             age: application.age,
             applicantTags: application.applicantTags,
+            isNewVenture: application.isNewVenture,
           },
           schemes,
         )

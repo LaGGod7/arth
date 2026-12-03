@@ -193,6 +193,8 @@ model Application {
   gender          Gender?
   age             Int?
   applicantTags   String[] @default([]) @map("applicant_tags")
+  // Owner-stated: true for a venture not yet started, false for one already running, null when not answered. Never inferred.
+  isNewVenture    Boolean? @map("is_new_venture")
 
   aiOutput         Json?     @map("ai_output")
   aiConfidence     Decimal?  @map("ai_confidence") @db.Decimal(5, 4)

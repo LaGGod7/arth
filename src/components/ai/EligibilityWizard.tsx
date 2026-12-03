@@ -336,6 +336,16 @@ export function EligibilityWizard() {
             </label>
           )}
         </div>
+        <div className="space-y-2 pt-2 border-t border-[#1E3A2B]/10">
+          <label className="block text-xs font-extrabold uppercase tracking-[0.14em] text-[#1E3A2B]"><T>New business?</T>
+            <select name="isNewVenture" defaultValue="" className="mt-2 block w-full rounded-xl border border-[#1E3A2B]/20 bg-white p-3 text-sm font-normal normal-case tracking-normal text-[#191917]">
+              <option value=""><T>Not sure, skip</T></option>
+              <option value="yes"><T>Yes, I am starting it for the first time</T></option>
+              <option value="no"><T>No, it is already running</T></option>
+            </select>
+          </label>
+          <p className="text-xs text-[#191917]/70"><T>Some schemes, such as Stand-Up India, are only for new businesses. If you skip this, Arth will not guess.</T></p>
+        </div>
         <div className="space-y-3 pt-2 border-t border-[#1E3A2B]/10">
           <div>
             <h3 className="text-xs font-extrabold uppercase tracking-[0.14em] text-[#1E3A2B]"><T>3. Applicant Category Tags</T></h3>

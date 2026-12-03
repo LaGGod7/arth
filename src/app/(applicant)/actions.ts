@@ -6,6 +6,7 @@ import { z } from "zod";
 
 import { ApplicationStatus, Gender } from "@/generated/prisma/enums";
 import { requireApplicant } from "@/lib/auth/guards";
+import { newVentureSchema } from "@/lib/new-venture";
 import { prisma } from "@/lib/prisma";
 import { matchSchemes } from "@/lib/matching";
 import { getBranchSchemeSupport, partnerSupportsScheme } from "@/lib/branch-scheme-support";
@@ -19,6 +20,7 @@ const applicantTagSchema = z.enum([
 ]);
 
 const profileSchema = z.object({
+  isNewVenture: newVentureSchema,
   projectCategory: z.string().trim().min(2).max(80),
   trade: z.string().trim().max(80).optional(),
   gender: z.enum(Gender),
@@ -42,7 +44,7 @@ export async function updateEligibilityProfileAction(applicationId: string, _sta
   const user = await requireApplicant();
   const parsed = profileSchema.safeParse({
     projectCategory: formData.get("projectCategory"), trade: formData.get("trade") || undefined,
-    gender: formData.get("gender"), age: formData.get("age"), applicantTags: formData.getAll("applicantTags"),
+    gender: formData.get("gender"), age: formData.get("age"), applicantTags: formData.getAll("applicantTags"), isNewVenture: formData.get("isNewVenture"),
     suggestedRequestedAmount: formData.get("requestedAmount"), suggestedAnnualIncome: formData.get("annualIncome"),
   });
   if (!parsed.success) return { error: "Check your answers. Enter an age from 18 to 100 and valid amounts; blank financial fields remain unknown." };
@@ -100,6 +102,7 @@ export async function startEligibilityAction(
     gender: formData.get("gender"),
     age: formData.get("age"),
     applicantTags: formData.getAll("applicantTags"),
+    isNewVenture: formData.get("isNewVenture"),
     suggestedRequestedAmount: formData.get("suggestedRequestedAmount"),
     suggestedAnnualIncome: formData.get("suggestedAnnualIncome"),
   });
@@ -119,6 +122,7 @@ export async function startEligibilityAction(
       gender: parsed.data.gender,
       age: parsed.data.age,
       applicantTags: parsed.data.applicantTags,
+      isNewVenture: parsed.data.isNewVenture,
       requestedAmount: parsed.data.suggestedRequestedAmount,
       annualIncome: parsed.data.suggestedAnnualIncome,
     },
@@ -172,6 +176,7 @@ export async function selectSchemeAction(
     gender: application.gender,
     age: application.age,
     applicantTags: application.applicantTags,
+    isNewVenture: application.isNewVenture,
   }, [scheme]);
   if (eligible.length !== 1) throw new Error("This scheme is not eligible for the current application");
 

@@ -1,5 +1,6 @@
 import { saveAshaCaseAction } from "@/app/(asha)/asha-worker/actions";
 import { applicantTags, projectCategories } from "@/lib/asha/forms";
+import { newVentureFormValue } from "@/lib/new-venture";
 import { Gender } from "@/generated/prisma/enums";
 import { AshaForm } from "./AshaForm";
 import { T } from "@/components/language/LanguageProvider";
@@ -7,7 +8,7 @@ import { T } from "@/components/language/LanguageProvider";
 export interface VillagerValues {
   name?: string; village?: string; phone?: string | null; contactName?: string | null; contactKind?: string;
   projectCategory?: string | null; trade?: string | null; gender?: string | null; age?: number | null;
-  annualIncome?: string; requestedAmount?: string; applicantTags?: string[];
+  annualIncome?: string; requestedAmount?: string; applicantTags?: string[]; isNewVenture?: boolean | null;
 }
 export function VillagerForm({ caseId = null, values = {} }: { caseId?: string | null; values?: VillagerValues }) {
   return <AshaForm action={saveAshaCaseAction.bind(null, caseId)} label={caseId ? "Save draft changes" : "Create assisted draft"}>
@@ -21,6 +22,7 @@ export function VillagerForm({ caseId = null, values = {} }: { caseId?: string |
       <label className="block text-sm font-semibold"><T>Trade or Occupation</T><input name="trade" className="field mt-2" defaultValue={values.trade ?? ""} maxLength={80} placeholder="e.g. tailoring" /></label>
       <label className="block text-sm font-semibold"><T>Age</T><input name="age" className="field mt-2" type="number" min={18} max={100} defaultValue={values.age ?? ""} /></label>
       <label className="block text-sm font-semibold"><T>Gender</T><select name="gender" className="field mt-2" defaultValue={values.gender ?? ""}><option value="">Not provided</option>{Object.values(Gender).map(gender => <option key={gender} value={gender}>{gender.replaceAll("_", " ")}</option>)}</select></label>
+      <label className="block text-sm font-semibold"><T>New business?</T><select name="isNewVenture" className="field mt-2" defaultValue={newVentureFormValue(values.isNewVenture)}><option value="">Not sure, skip</option><option value="yes">Yes, starting for the first time</option><option value="no">No, already running</option></select></label>
       <label className="block text-sm font-semibold"><T>Annual income</T> (₹)<input name="annualIncome" className="field mt-2" type="number" min={0} max={100000000} step="0.01" defaultValue={values.annualIncome ?? ""} /></label>
       <label className="block text-sm font-semibold"><T>Requested amount</T> (₹)<input name="requestedAmount" className="field mt-2" type="number" min="0.01" max={50000000} step="0.01" defaultValue={values.requestedAmount ?? ""} /></label>
     </div>

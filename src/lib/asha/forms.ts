@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { Gender } from "@/generated/prisma/enums";
+import { newVentureSchema } from "@/lib/new-venture";
 
 export const projectCategories = ["micro-enterprise", "agriculture-allied", "manufacturing", "services", "trading"] as const;
 export const applicantTags = ["SC", "ST", "OBC", "MINORITY", "STREET_VENDOR", "ARTISAN", "SHG_MEMBER", "FARMER", "AGRI_ENTREPRENEUR", "AGRICULTURE_GRADUATE", "AGRICULTURE_GRADUATE_GROUP", "URBAN_POOR", "URBAN_POOR_GROUP", "SAFAI_KARAMCHARI", "PERSON_WITH_DISABILITY"] as const;
@@ -14,6 +15,7 @@ export const caseFormSchema = z.object({
   annualIncome: optionalNumber(z.coerce.number().min(0).max(100000000)),
   requestedAmount: optionalNumber(z.coerce.number().positive().max(50000000)),
   applicantTags: z.array(z.enum(applicantTags)).max(15),
+  isNewVenture: newVentureSchema,
 }).superRefine((data, ctx) => {
   if (data.contactKind !== "NONE" && !data.phone) ctx.addIssue({ code: "custom", path: ["phone"], message: "Enter a contact number or choose No phone." });
   if (data.contactKind === "NONE" && data.phone) ctx.addIssue({ code: "custom", path: ["contactKind"], message: "Choose whose phone number this is." });

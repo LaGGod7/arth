@@ -154,6 +154,7 @@ export async function explainRecommendationAction(
         gender: true,
         age: true,
         applicantTags: true,
+        isNewVenture: true,
       },
     }),
     prisma.loanScheme.findMany({ where: { isActive: true }, orderBy: { name: "asc" } }),
@@ -171,6 +172,7 @@ export async function explainRecommendationAction(
     gender: application.gender,
     age: application.age,
     applicantTags: application.applicantTags,
+    isNewVenture: application.isNewVenture,
   }, schemes).slice(0, 50);
   if (matches.length === 0) {
     return { error: "There are no eligible schemes for the AI to explain." };
