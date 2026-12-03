@@ -37,7 +37,7 @@ Status transitions: SUBMITTED to UNDER_REVIEW or REJECTED; UNDER_REVIEW to APPRO
 | Reminders | Rules propose a WhatsApp reminder, the owner approves it, it goes to the owner's own phone from a fixed template |
 | Languages | Cash-flow screens in English, Kannada and Hindi |
 
-Not built: Account Aggregator adapter, a risk model with a counterfactual fairness test, a Kannada-capable PDF font.
+The readiness score is a transparent rule scorecard, and a test checks that identical money figures give identical scores whatever the owner's gender, caste, religion, name, age or PIN code. The agent shows a step trace of every rule it checked. Not built: Account Aggregator adapter, a statistical risk model (there are no repayment outcomes to train one on), a Kannada-capable PDF font.
 
 ## Architecture
 

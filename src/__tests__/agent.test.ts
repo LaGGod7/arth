@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { MAX_REMINDERS_PER_KIND, monthsBetween, proposeActions, type BusinessSnapshot, type PastAction } from "@/lib/agent/plan";
+import { MAX_REMINDERS_PER_KIND, explainChecks, monthsBetween, proposeActions, type BusinessSnapshot, type PastAction } from "@/lib/agent/plan";
 import { AgentError, decideAction, normalizePhone, refreshProposals, type AgentStore, type ReminderSender, type StoredAction } from "@/lib/agent/service";
+import { translate } from "@/lib/i18n";
 import { clean, renderMessage } from "@/lib/agent/templates";
 
 const DAY = 86_400_000;
@@ -190,5 +191,25 @@ describe("approval flow", () => {
   it("another business's action id is not found", async () => {
     const mem = await withProposal();
     await expect(decideAction({ store: mem.store, businessId: "someone-else", actionId: "a1", decision: "approve", ownerPhone: "9876543210", sender: okSender() })).rejects.toBeInstanceOf(AgentError);
+  });
+});
+
+
+describe("agent step trace", () => {
+  const base = { now: new Date("2026-12-04T00:00:00Z"), latestTransaction: new Date("2026-11-30T00:00:00Z"), monthsCovered: 6, nextConsentExpiry: null, recipient: null, history: [] };
+  it("lists every rule with what it saw and agrees with the proposals", () => {
+    const steps = explainChecks({ ...base, latestTransaction: new Date("2026-09-01T00:00:00Z"), monthsCovered: 2 });
+    expect(steps.map((s) => s.rule)).toEqual(["STATEMENT_STALE", "STATEMENT_SHORT", "CONSENT_EXPIRING"]);
+    expect(steps[0].outcome).toBe("suggested");
+    expect(steps[1].outcome).toBe("suggested");
+    expect(steps[2]).toMatchObject({ outcome: "not-needed", found: "No active permission." });
+  });
+  it("says why a needed reminder was held back", () => {
+    const steps = explainChecks({ ...base, latestTransaction: new Date("2026-09-01T00:00:00Z"), history: [{ kind: "STATEMENT_STALE", status: "PROPOSED", proposedAt: new Date("2026-12-03T00:00:00Z"), decidedAt: null }] });
+    expect(steps[0]).toMatchObject({ outcome: "held-back", heldBack: "already waiting for the owner" });
+  });
+  it("translates every trace sentence to Kannada and Hindi", () => {
+    const steps = explainChecks({ ...base, latestTransaction: new Date("2026-09-01T00:00:00Z"), monthsCovered: 2, nextConsentExpiry: new Date("2026-12-08T00:00:00Z"), recipient: "Bank" });
+    for (const s of steps) for (const text of [s.looks, s.found]) for (const l of ["kn", "hi"] as const) expect(translate(l, text)).not.toBe(text);
   });
 });

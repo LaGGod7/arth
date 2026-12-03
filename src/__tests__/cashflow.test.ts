@@ -131,6 +131,16 @@ describe("profile on synthetic shops", () => {
     expect(tailor.topPayerShare ?? 0).toBeGreaterThan(kirana.topPayerShare ?? 1);
   });
 
+  it("reports how many payers are known and how seasonal the months are", () => {
+    for (const { metrics: m } of profiles) {
+      if (m.distinctPayers !== null) expect(m.distinctPayers).toBeGreaterThan(0);
+      if (m.seasonalSwing !== null) expect(m.seasonalSwing).toBeGreaterThanOrEqual(1);
+    }
+    const [, tailor, tea] = profiles.map((p) => p.metrics);
+    expect(tailor.seasonalSwing).not.toBeNull();
+    expect(tea.seasonalSwing).not.toBeNull();
+  });
+
   it("gives a verdict that follows the numbers", () => {
     const [kirana, , tea] = profiles.map((p) => p.metrics);
     const loan = { amount: 200000, annualRatePercent: 11, months: 36 };

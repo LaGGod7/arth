@@ -29,6 +29,10 @@ export interface CashflowMetrics {
   activeDaysRatio: number;
   /** Largest single payer's share of inflow, or null when payers are unknown. */
   topPayerShare: number | null;
+  /** How many different payers are known, or null when payers are mostly unknown. */
+  distinctPayers: number | null;
+  /** Best month's inflow divided by the weakest month's. Near 1 is steady; high means a strong season. Null if a month had no inflow. */
+  seasonalSwing: number | null;
   existingEmiMonthly: number;
   lowestBalance: number | null;
   /** Share of balance readings under Rs 1,000, or null when the statement has no balances. */
@@ -130,6 +134,8 @@ export function computeProfile(rows: CategorizedRow[], options: { cushion?: numb
     inflowVariation: avgInflow > 0 ? round2(stdev / avgInflow) : 0,
     activeDaysRatio: round2(saleDays.size / daysBetweenInclusive(windowStart, windowEnd)),
     topPayerShare: knownInflow > 0 && knownInflow >= businessInflow * 0.5 ? round2(topPayer / knownInflow) : null,
+    distinctPayers: knownInflow > 0 && knownInflow >= businessInflow * 0.5 ? payers.size : null,
+    seasonalSwing: monthly.length >= 3 && Math.min(...inflows) > 0 ? round2(Math.max(...inflows) / Math.min(...inflows)) : null,
     existingEmiMonthly: round2(emiTotal / monthsCovered),
     lowestBalance: balances.length ? round2(Math.min(...balances)) : null,
     lowBalanceShare: balances.length ? round2(balances.filter((b) => b < 1000).length / balances.length) : null,

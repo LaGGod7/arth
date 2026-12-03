@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 
 import { addRuleAction, decideAgentActionAction, deleteBusinessAction, grantConsentAction, revokeConsentAction } from "@/app/(applicant)/business/actions";
 import { prismaAgentStore } from "@/lib/agent/prisma-store";
-import { monthsBetween } from "@/lib/agent/plan";
+import { explainChecks, monthsBetween } from "@/lib/agent/plan";
 import { refreshProposals } from "@/lib/agent/service";
 import type { ReminderLanguage } from "@/lib/agent/templates";
 import { T } from "@/components/language/LanguageProvider";
@@ -91,20 +91,22 @@ export default async function BusinessPage({
   ]);
   const reminderLanguage: ReminderLanguage = isLocale(language) ? language : "en";
   const activeConsents = consents.filter((c) => !c.revokedAt && c.expiresAt > now).sort((a, b) => a.expiresAt.getTime() - b.expiresAt.getTime());
-  await refreshProposals({
-    store: prismaAgentStore,
-    businessId,
-    shopName: business.name,
-    language: reminderLanguage,
-    snapshot: {
+  const snapshot = {
       now,
       latestTransaction: metrics ? new Date(`${metrics.windowEnd}T00:00:00Z`) : null,
       monthsCovered: metrics ? monthsBetween(new Date(`${metrics.windowStart}T00:00:00Z`), new Date(`${metrics.windowEnd}T00:00:00Z`)) : 0,
       nextConsentExpiry: activeConsents[0]?.expiresAt ?? null,
       recipient: activeConsents[0]?.recipient ?? null,
-    },
+    };
+  await refreshProposals({
+    store: prismaAgentStore,
+    businessId,
+    shopName: business.name,
+    language: reminderLanguage,
+    snapshot,
   });
   const agentActions = await prismaAgentStore.history(businessId);
+  const agentSteps = explainChecks({ ...snapshot, history: agentActions });
 
   return (
     <div className="relative z-10 mx-auto max-w-4xl space-y-8 px-4 py-8">
@@ -200,7 +202,7 @@ export default async function BusinessPage({
         </>
       ) : null}
 
-      <AgentApprovals businessId={businessId} actions={agentActions} hasPhone={Boolean(owner?.phone)} decide={decideAgentActionAction} />
+      <AgentApprovals businessId={businessId} actions={agentActions} hasPhone={Boolean(owner?.phone)} decide={decideAgentActionAction} steps={agentSteps} />
 
       <section aria-labelledby="consent" className={card}>
         <h2 id="consent" className="text-lg font-semibold"><T>4. Who may see this</T></h2>

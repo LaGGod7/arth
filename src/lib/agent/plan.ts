@@ -75,3 +75,36 @@ export function proposeActions(snap: BusinessSnapshot): Proposal[] {
 export function monthsBetween(from: Date, to: Date): number {
   return (to.getUTCFullYear() - from.getUTCFullYear()) * 12 + (to.getUTCMonth() - from.getUTCMonth()) + 1;
 }
+
+export type CheckOutcome = "suggested" | "not-needed" | "held-back";
+
+export interface CheckStep {
+  rule: AgentActionKind;
+  /** What the rule looks at, in plain words. */
+  looks: string;
+  /** What it found. Only numbers and dates already in the snapshot. */
+  found: string;
+  outcome: CheckOutcome;
+  /** Why a needed reminder was held back (for example, the owner said no recently). */
+  heldBack?: string;
+}
+
+/**
+ * The agent's visible step trace: every rule, what it saw, and what it decided.
+ * Built from the same inputs and the same `blocked` check as `proposeActions`, so it cannot disagree with it.
+ */
+export function explainChecks(snap: BusinessSnapshot): CheckStep[] {
+  const suggested = new Set(proposeActions(snap).map((p) => p.kind));
+  const step = (rule: AgentActionKind, looks: string, found: string, needed: boolean): CheckStep => {
+    if (suggested.has(rule)) return { rule, looks, found, outcome: "suggested" };
+    if (needed) return { rule, looks, found, outcome: "held-back", heldBack: blocked(rule, snap) ?? undefined };
+    return { rule, looks, found, outcome: "not-needed" };
+  };
+  const age = snap.latestTransaction ? Math.floor((snap.now.getTime() - snap.latestTransaction.getTime()) / DAY) : null;
+  const left = snap.nextConsentExpiry ? (snap.nextConsentExpiry.getTime() - snap.now.getTime()) / DAY : null;
+  return [
+    step("STATEMENT_STALE", `Is the newest transaction more than ${STALE_AFTER_DAYS} days old?`, age === null ? "No transactions loaded." : `Newest transaction is ${age} days old.`, age !== null && age > STALE_AFTER_DAYS),
+    step("STATEMENT_SHORT", `Are there fewer than ${TARGET_MONTHS} months of statements?`, snap.monthsCovered ? `${snap.monthsCovered} months loaded.` : "No months loaded.", snap.monthsCovered > 0 && snap.monthsCovered < TARGET_MONTHS),
+    step("CONSENT_EXPIRING", `Does a lender permission end within ${CONSENT_WARNING_DAYS} days?`, left === null ? "No active permission." : `Next permission ends in ${Math.max(0, Math.ceil(left))} days.`, left !== null && left > 0 && left <= CONSENT_WARNING_DAYS && Boolean(snap.recipient)),
+  ];
+}

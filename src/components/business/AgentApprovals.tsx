@@ -1,4 +1,5 @@
 import { T } from "@/components/language/LanguageProvider";
+import type { CheckStep } from "@/lib/agent/plan";
 import type { StoredAction } from "@/lib/agent/service";
 
 const card = "rounded-lg border border-[#191917]/15 bg-white/80 p-4";
@@ -23,11 +24,13 @@ export function AgentApprovals({
   actions,
   hasPhone,
   decide,
+  steps = [],
 }: {
   businessId: string;
   actions: StoredAction[];
   hasPhone: boolean;
   decide: (formData: FormData) => Promise<void>;
+  steps?: CheckStep[];
 }) {
   const waiting = actions.filter((a) => a.status === "PROPOSED");
   const done = actions.filter((a) => a.status !== "PROPOSED").slice(0, 6);
@@ -59,6 +62,24 @@ export function AgentApprovals({
       ) : (
         <p className="mt-3 text-sm text-[#191917]/70"><T>Nothing needs your attention right now.</T></p>
       )}
+
+      {steps.length ? (
+        <details className="mt-4 text-sm">
+          <summary className="cursor-pointer font-medium"><T>What Arth checked</T></summary>
+          <ol className="mt-2 space-y-2">
+            {steps.map((s) => (
+              <li key={s.rule} className="rounded-md border border-[#191917]/10 p-2">
+                <p><T>{s.looks}</T></p>
+                <p className="text-[#191917]/70"><T>{s.found}</T></p>
+                <p className="font-medium">
+                  {s.outcome === "suggested" ? <T>Reminder suggested above</T> : s.outcome === "held-back" ? <><T>Not suggested</T>: <T>{s.heldBack ?? "held back"}</T></> : <T>Nothing to do</T>}
+                </p>
+              </li>
+            ))}
+          </ol>
+          <p className="mt-2 text-[#191917]/70"><T>These checks are fixed rules. They never use AI and they only suggest; you decide.</T></p>
+        </details>
+      ) : null}
 
       {done.length ? (
         <details className="mt-4 text-sm">
