@@ -24,3 +24,11 @@ Everything here is untested against a live host until the first deploy; the chec
 - Rate limits and login lockouts are in memory per server instance. On Vercel each instance counts separately, so limits are softer than they look; a shared store (e.g. Upstash Redis) is the fix.
 - Vercel function limits may cut off long AI calls on the free plan; the AI router has its own timeout (`AI_PROVIDER_TIMEOUT_MS`).
 - Free AI tiers may train on submitted text: demo with synthetic statements only.
+
+## Optional: Lyzr as a third AI provider
+The hackathon credits can back up Gemini and Groq so a free-tier limit does not stall the demo.
+1. In Lyzr Studio create one **simple agent** with no tools, no knowledge base and no memory. Suggested instruction: "You are a JSON-only assistant. The message contains the task and the data. Reply with one JSON object that follows the schema in the message, and nothing else. Do not add explanations or markdown."
+2. Copy its agent ID and an API key. Put them in `.env` and in Vercel as `LYZR_API_KEY` and `LYZR_AGENT_ID`. Never commit them or paste them in chat.
+3. `npm run ai:check` should list `lyzr: OK`. Order is set by `AI_PROVIDER_ORDER` (default `gemini,groq,lyzr`); Lyzr is skipped unless both values are set.
+4. Every Lyzr reply still has to pass the same schema and number checks as the other providers. Use invented statements only: Lyzr's data terms have not been reviewed.
+5. Test calls spend credits. The router caches identical requests (`AI_CACHE=database`), so repeated demo runs cost nothing extra.

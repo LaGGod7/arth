@@ -7,6 +7,7 @@ import "dotenv/config";
 
 import { GeminiProvider } from "@/lib/ai/providers/gemini";
 import { GroqProvider } from "@/lib/ai/providers/groq";
+import { LyzrProvider } from "@/lib/ai/providers/lyzr";
 import type { Provider } from "@/lib/ai/types";
 
 const system = 'Reply with one JSON object only, no prose: {"answer": string}.';
@@ -67,9 +68,11 @@ async function check(provider: Provider): Promise<boolean> {
 
 async function main() {
   console.log("Checking AI providers...");
-  const results = [await check(new GeminiProvider()), await check(new GroqProvider())];
+  const providers = [new GeminiProvider(), new GroqProvider(), new LyzrProvider()].filter((p) => p.configured());
+  const results = [] as boolean[];
+  for (const p of providers) results.push(await check(p));
   const working = results.filter(Boolean).length;
-  console.log(working ? `\n${working} of 2 providers working.` : "\nNo provider is working yet.");
+  console.log(working ? `\n${working} of ${providers.length} configured providers working.` : "\nNo provider is working yet.");
   process.exit(working ? 0 : 1);
 }
 

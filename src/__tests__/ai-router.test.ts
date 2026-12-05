@@ -5,6 +5,7 @@ vi.mock("server-only", () => ({}));
 
 import { GeminiProvider } from "@/lib/ai/providers/gemini";
 import { GroqProvider } from "@/lib/ai/providers/groq";
+import { LyzrProvider } from "@/lib/ai/providers/lyzr";
 import { AiRouter } from "@/lib/ai/router";
 import { checkStatement, explainSchema, checkExplanation } from "@/lib/ai/tasks";
 import { AllProvidersFailed, ProviderError, type Provider } from "@/lib/ai/types";
@@ -157,6 +158,33 @@ describe("providers", () => {
 
     const limited = new GroqProvider({ apiKey: "k", fetchImpl: vi.fn(async () => new Response("{}", { status: 429 })) as unknown as typeof fetch });
     await expect(limited.complete({ system: "s", user: "u", timeoutMs: 1000 })).rejects.toMatchObject({ transient: true, status: 429 });
+  });
+
+  it("calls a Lyzr agent with an x-api-key header, a fresh session and the documented body", async () => {
+    const fetchImpl = ok({ response: '{"answer":"q"}' });
+    const lyzr = new LyzrProvider({ apiKey: "key-1", agentId: "agent_123456", fetchImpl });
+    expect(lyzr.configured()).toBe(true);
+    expect(await lyzr.complete({ system: "sys", user: "usr", timeoutMs: 1000 })).toBe('{"answer":"q"}');
+    await lyzr.complete({ system: "sys", user: "usr", timeoutMs: 1000 });
+    const calls = (fetchImpl as unknown as ReturnType<typeof vi.fn>).mock.calls;
+    expect(calls[0][0]).toBe("https://agent-prod.studio.lyzr.ai/v3/agent/agent_123456/chat");
+    const init = calls[0][1] as RequestInit;
+    expect((init.headers as Record<string, string>)["x-api-key"]).toBe("key-1");
+    const body = JSON.parse(init.body as string);
+    expect(body).toMatchObject({ agent_id: "agent_123456", user_id: "arth-service" });
+    expect(body.message).toContain("sys");
+    expect(body.message).toContain("usr");
+    expect(JSON.parse(calls[1][1].body as string).session_id).not.toBe(body.session_id);
+    const limited = new LyzrProvider({ apiKey: "k", agentId: "agent_123456", fetchImpl: vi.fn(async () => new Response("{}", { status: 429 })) as unknown as typeof fetch });
+    await expect(limited.complete({ system: "s", user: "u", timeoutMs: 1000 })).rejects.toMatchObject({ transient: true, status: 429 });
+    const empty = new LyzrProvider({ apiKey: "k", agentId: "agent_123456", fetchImpl: ok({ response: "" }) });
+    await expect(empty.complete({ system: "s", user: "u", timeoutMs: 1000 })).rejects.toMatchObject({ transient: false });
+  });
+
+  it("does not use Lyzr without a key and a well-formed agent id", () => {
+    expect(new LyzrProvider({ apiKey: "", agentId: "agent_123456" }).configured()).toBe(false);
+    expect(new LyzrProvider({ apiKey: "k", agentId: "" }).configured()).toBe(false);
+    expect(new LyzrProvider({ apiKey: "k", agentId: "../../admin" }).configured()).toBe(false);
   });
 
   it("is not configured without a key", () => {

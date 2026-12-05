@@ -3,17 +3,19 @@ import "server-only";
 import { AiRouter, MemoryCache } from "@/lib/ai/router";
 import { GeminiProvider } from "@/lib/ai/providers/gemini";
 import { GroqProvider } from "@/lib/ai/providers/groq";
+import { LyzrProvider } from "@/lib/ai/providers/lyzr";
 import { ProviderAiService } from "@/lib/ai/service";
 import type { AiCache, Provider } from "@/lib/ai/types";
 
 const registry: Record<string, () => Provider> = {
   gemini: () => new GeminiProvider(),
   groq: () => new GroqProvider(),
+  lyzr: () => new LyzrProvider(),
 };
 
-/** AI_PROVIDER_ORDER="gemini,groq" decides who is tried first. */
+/** AI_PROVIDER_ORDER="gemini,groq,lyzr" decides who is tried first. */
 export function createProviders(env: NodeJS.ProcessEnv = process.env): Provider[] {
-  const names = (env.AI_PROVIDER_ORDER ?? "gemini,groq")
+  const names = (env.AI_PROVIDER_ORDER ?? "gemini,groq,lyzr")
     .split(",")
     .map((n) => n.trim().toLowerCase())
     .filter((n) => n in registry);
