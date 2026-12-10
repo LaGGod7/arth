@@ -44,6 +44,8 @@ export function EligibilityWizard() {
       requestedAmount: voiceAppliedIntent.requestedAmount,
       annualIncome: voiceAppliedIntent.annualIncome,
       suggestedGender: voiceAppliedIntent.suggestedGender ?? undefined,
+      age: voiceAppliedIntent.age ?? undefined,
+      isNewVenture: voiceAppliedIntent.isNewVenture,
       confidence: voiceAppliedIntent.confidence,
       warnings: voiceAppliedIntent.warnings,
     }
@@ -57,6 +59,8 @@ export function EligibilityWizard() {
       activeIntent.annualIncome ?? "",
       activeIntent.trade ?? "",
       activeIntent.suggestedGender ?? "",
+      activeIntent.age ?? "",
+      String(activeIntent.isNewVenture ?? ""),
       isVoiceFilled ? "voice" : "text",
     ].join(":")
     : "manual";
@@ -254,6 +258,7 @@ export function EligibilityWizard() {
                 className="w-full rounded-xl border border-[#1E3A2B]/20 bg-[#FAF6EE]/50 px-3.5 py-2.5 text-sm font-medium text-[#191917] outline-none focus:border-[#1E3A2B] focus:ring-2 focus:ring-[#1E3A2B]/15"
                 type="number"
                 name="age"
+                defaultValue={activeIntent?.age ?? ""}
                 min="18"
                 max="100"
                 required
@@ -338,7 +343,7 @@ export function EligibilityWizard() {
         </div>
         <div className="space-y-2 pt-2 border-t border-[#1E3A2B]/10">
           <label className="block text-xs font-extrabold uppercase tracking-[0.14em] text-[#1E3A2B]"><T>New business?</T>
-            <select name="isNewVenture" defaultValue="" className="mt-2 block w-full rounded-xl border border-[#1E3A2B]/20 bg-white p-3 text-sm font-normal normal-case tracking-normal text-[#191917]">
+            <select name="isNewVenture" defaultValue={activeIntent?.isNewVenture === true ? "yes" : activeIntent?.isNewVenture === false ? "no" : ""} className="mt-2 block w-full rounded-xl border border-[#1E3A2B]/20 bg-white p-3 text-sm font-normal normal-case tracking-normal text-[#191917]">
               <option value=""><T>Not sure, skip</T></option>
               <option value="yes"><T>Yes, I am starting it for the first time</T></option>
               <option value="no"><T>No, it is already running</T></option>

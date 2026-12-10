@@ -3,6 +3,8 @@ import { NextResponse } from "next/server";
 import { getAiService } from "@/lib/ai-service";
 import { MockAiService } from "@/lib/ai-service/mock";
 import { requireApplicant } from "@/lib/auth/guards";
+import { spokenCoverage } from "@/lib/voice/coverage";
+import { extractSpokenFields } from "@/lib/voice/spoken-fields";
 import { transcribeAudio } from "@/lib/voice/whisper";
 
 export async function POST(request: Request) {
@@ -63,18 +65,24 @@ export async function POST(request: Request) {
       });
     }
 
+    // Fixed rules read what the person said about themselves; they fill gaps the AI leaves (it never guesses these).
+    const spoken = extractSpokenFields(transcription.transcript);
+
     return NextResponse.json({
       transcript: transcription.transcript,
       language: transcription.language,
       confidence: transcription.confidence,
+      coverage: spokenCoverage(transcription.transcript),
       intent: {
         projectCategory: intent.project_category,
         requestedAmount: intent.requested_amount,
         annualIncome: intent.annual_income,
         trade: intent.trade,
         gender: intent.gender,
-        suggestedGender: intent.suggested_gender,
-        requiresGenderConfirmation: intent.requires_gender_confirmation,
+        suggestedGender: intent.suggested_gender ?? spoken.gender,
+        requiresGenderConfirmation: true,
+        age: spoken.age,
+        isNewVenture: spoken.isNewVenture,
         confidence: intent.confidence,
         warnings: intent.warnings,
       },

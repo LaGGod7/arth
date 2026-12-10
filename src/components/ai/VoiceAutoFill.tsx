@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { EMPTY_COVERAGE, SPOKEN_FIELDS, type FieldCoverage } from "@/lib/voice/field-list";
+
 export interface ExtractedVoiceIntent {
   transcript: string;
   language: string;
@@ -12,7 +14,50 @@ export interface ExtractedVoiceIntent {
   annualIncome: number | null;
   suggestedGender: string | null;
   requiresGenderConfirmation: boolean;
+  age: number | null;
+  isNewVenture: boolean | null;
+  coverage: FieldCoverage;
   warnings: string[];
+}
+
+const GENDER_LABELS: Record<string, string> = {
+  FEMALE: "Female", MALE: "Male", TRANSGENDER: "Transgender", NON_BINARY: "Non-binary", OTHER: "Other", PREFER_NOT_TO_SAY: "Prefer not to say",
+};
+
+/** One tick-list of the facts the form needs. Ticks fill in as they are heard, so nothing is forgotten. */
+function FieldChecklist({ coverage, live = false }: { coverage: FieldCoverage; live?: boolean }) {
+  const done = SPOKEN_FIELDS.filter((field) => coverage[field.key]).length;
+  return (
+    <div className="rounded-xl border border-[#1E3A2B]/15 bg-white p-3.5 text-left">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-bold uppercase tracking-wider text-[#1E3A2B]">
+          {live ? "Heard so far" : "What was covered"}
+        </span>
+        <span className="text-[11px] font-semibold text-slate-600">{done} of {SPOKEN_FIELDS.length}</span>
+      </div>
+      <ul className="mt-2 space-y-1.5" aria-live="polite">
+        {SPOKEN_FIELDS.map((field) => {
+          const ticked = coverage[field.key];
+          return (
+            <li key={field.key} className="flex items-start gap-2 text-xs">
+              <span
+                aria-hidden="true"
+                className={`mt-px flex size-4 shrink-0 items-center justify-center rounded border text-[10px] font-bold ${ticked ? "border-emerald-600 bg-emerald-600 text-white" : "border-slate-300 bg-white text-transparent"}`}
+              >
+                ✓
+              </span>
+              <span className={ticked ? "font-semibold text-emerald-800" : "text-slate-700"}>
+                <span className="sr-only">{ticked ? "Covered: " : "Not yet: "}</span>
+                {field.label}
+                {field.required && <span className="ml-1 text-[10px] font-bold text-[#B85228]">needed</span>}
+                {!ticked && <span className="block text-[11px] font-normal text-slate-500">{field.say}</span>}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
 }
 
 interface VoiceAutoFillProps {
@@ -49,6 +94,11 @@ export function VoiceAutoFill({ onApply, disabled = false }: VoiceAutoFillProps)
   const [recordingUrl, setRecordingUrl] = useState<string | null>(null);
   const [recordingInfo, setRecordingInfo] = useState<{ kb: number; seconds: number; quiet: boolean } | null>(null);
   const peakRef = useRef(0);
+  const [coverage, setCoverage] = useState<FieldCoverage>(EMPTY_COVERAGE);
+  const [liveText, setLiveText] = useState("");
+  const liveTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const liveBusyRef = useRef(false);
+  const recordingActiveRef = useRef(false);
   const secondsRef = useRef(0);
   const recordingUrlRef = useRef<string | null>(null);
 
@@ -66,7 +116,39 @@ export function VoiceAutoFill({ onApply, disabled = false }: VoiceAutoFillProps)
     };
   }, []);
 
+  function stopLiveChecks() {
+    recordingActiveRef.current = false;
+    if (liveTimerRef.current) {
+      clearInterval(liveTimerRef.current);
+      liveTimerRef.current = null;
+    }
+  }
+
+  // While speaking, send the audio so far every few seconds and tick the facts that have been said.
+  // A failed or slow check is ignored: the full result after "finish" never depends on it.
+  async function runLiveCheck(mimeType: string) {
+    if (liveBusyRef.current || !recordingActiveRef.current || audioChunksRef.current.length === 0) return;
+    liveBusyRef.current = true;
+    try {
+      const body = new FormData();
+      body.set("audio", new Blob([...audioChunksRef.current], { type: mimeType || "audio/webm" }), "live.webm");
+      body.set("language", selectedLanguage);
+      const response = await fetch("/api/voice/progress", { method: "POST", body });
+      if (!response.ok || !recordingActiveRef.current) return;
+      const data = (await response.json()) as { transcript?: string; coverage?: FieldCoverage };
+      if (data.coverage) setCoverage((prev) => Object.fromEntries(
+        SPOKEN_FIELDS.map((field) => [field.key, prev[field.key] || Boolean(data.coverage?.[field.key])]),
+      ) as FieldCoverage);
+      if (data.transcript) setLiveText(data.transcript);
+    } catch {
+      // ignore: live ticks are a convenience
+    } finally {
+      liveBusyRef.current = false;
+    }
+  }
+
   function cleanupAudio() {
+    stopLiveChecks();
     if (timerRef.current) {
       clearInterval(timerRef.current);
       timerRef.current = null;
@@ -91,6 +173,9 @@ export function VoiceAutoFill({ onApply, disabled = false }: VoiceAutoFillProps)
     setRecordingSeconds(0);
     peakRef.current = 0;
     secondsRef.current = 0;
+    setCoverage(EMPTY_COVERAGE);
+    setLiveText("");
+    liveBusyRef.current = false;
     if (recordingUrlRef.current) {
       URL.revokeObjectURL(recordingUrlRef.current);
       recordingUrlRef.current = null;
@@ -186,6 +271,10 @@ export function VoiceAutoFill({ onApply, disabled = false }: VoiceAutoFillProps)
 
       mediaRecorder.start(250);
       setState("recording");
+      recordingActiveRef.current = true;
+      liveTimerRef.current = setInterval(() => {
+        if (secondsRef.current >= 4) void runLiveCheck(mimeType);
+      }, 5000);
 
       timerRef.current = setInterval(() => {
         setRecordingSeconds((prev) => {
@@ -211,6 +300,7 @@ export function VoiceAutoFill({ onApply, disabled = false }: VoiceAutoFillProps)
   }
 
   function stopRecording() {
+    stopLiveChecks();
     if (timerRef.current) {
       clearInterval(timerRef.current);
       timerRef.current = null;
@@ -266,6 +356,9 @@ export function VoiceAutoFill({ onApply, disabled = false }: VoiceAutoFillProps)
         annualIncome: rawIntent.annualIncome || null,
         suggestedGender: rawIntent.suggestedGender || null,
         requiresGenderConfirmation: rawIntent.requiresGenderConfirmation ?? true,
+        age: typeof rawIntent.age === "number" ? rawIntent.age : null,
+        isNewVenture: typeof rawIntent.isNewVenture === "boolean" ? rawIntent.isNewVenture : null,
+        coverage: { ...EMPTY_COVERAGE, ...(data.coverage || {}) },
         warnings: rawIntent.warnings || [],
       };
 
@@ -380,12 +473,37 @@ export function VoiceAutoFill({ onApply, disabled = false }: VoiceAutoFillProps)
 
       {state === "idle" && (
         <div className="mt-4 flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="space-y-1">
-            <p className="text-xs font-extrabold text-[#1E3A2B]">
-              Try saying:
-            </p>
-            <p className="text-xs font-medium italic text-[#191917]/70">
-              &ldquo;ನಾನು ಮಹಿಳಾ ಟೈಲರ್, ಹೊಲಿಗೆ ಯಂತ್ರಕ್ಕಾಗಿ ನನಗೆ ₹50,000 ಸಾಲ ಬೇಕು&rdquo; or &ldquo;मैं एक महिला दर्जी हूँ, मुझे ₹50,000 का लोन चाहिए&rdquo; or &ldquo;I run a small carpentry workshop and need a loan of 1.5 lakhs&rdquo;
+          <div className="min-w-0 flex-1 space-y-3">
+            <div>
+              <p className="text-xs font-extrabold text-[#1E3A2B]">What to say (about 20 to 30 seconds, in any language)</p>
+              <p className="mt-0.5 text-xs text-[#191917]/70">
+                Mention these seven things. You can say them in any order, and tick marks will appear while you speak.
+              </p>
+            </div>
+            <ol className="grid gap-x-6 gap-y-1.5 sm:grid-cols-2">
+              {SPOKEN_FIELDS.map((field, index) => (
+                <li key={field.key} className="flex gap-2 text-xs text-[#191917]/85">
+                  <span className="font-bold text-[#1E3A2B]">{index + 1}.</span>
+                  <span>
+                    <span className="font-semibold">{field.label}</span>
+                    {field.required && <span className="ml-1 text-[10px] font-bold text-[#B85228]">needed</span>}
+                    <span className="block text-[11px] italic text-[#191917]/60">{field.say}</span>
+                  </span>
+                </li>
+              ))}
+            </ol>
+            <div className="rounded-lg bg-[#1E3A2B]/5 p-2.5 text-xs text-[#191917]/80">
+              <p className="font-bold text-[#1E3A2B]">Example, all in one go:</p>
+              <p className="mt-0.5 italic">
+                &ldquo;I am a 35 year old woman. I run a tailoring shop, it is already running. I need a loan of 1.5 lakh rupees for new machines, and my family income is 2.4 lakh a year.&rdquo;
+              </p>
+              <p className="mt-1.5 italic text-[#191917]/70">
+                &ldquo;मैं 35 साल की महिला हूँ, मेरी सिलाई की दुकान है, मुझे 1.5 लाख का लोन चाहिए, सालाना आय 2.4 लाख है।&rdquo; &nbsp;·&nbsp;
+                &ldquo;ನನಗೆ 35 ವರ್ಷ, ನಾನು ಮಹಿಳಾ ಟೈಲರ್, ನನಗೆ 1.5 ಲಕ್ಷ ಸಾಲ ಬೇಕು&rdquo;
+              </p>
+            </div>
+            <p className="text-[11px] text-[#191917]/60">
+              Your gender is only filled in when you say it about yourself, and you confirm it before sending. Nothing is submitted until you press the button.
             </p>
           </div>
 
@@ -417,9 +535,15 @@ export function VoiceAutoFill({ onApply, disabled = false }: VoiceAutoFillProps)
               />
             ))}
           </div>
-          <p className="max-w-md text-xs text-slate-600">
-            Speak your trade, requirement, loan amount, or family income in your preferred language.
-          </p>
+          <div className="w-full max-w-md">
+            <FieldChecklist coverage={coverage} live />
+            {liveText && (
+              <p className="mt-2 rounded-lg bg-white/70 p-2 text-left text-[11px] italic text-slate-600">
+                Heard: &ldquo;{liveText.length > 220 ? "…" + liveText.slice(-220) : liveText}&rdquo;
+              </p>
+            )}
+            <p className="mt-2 text-[11px] text-slate-500">Ticks update every few seconds. Pause briefly between sentences.</p>
+          </div>
           <div className="flex items-center gap-3">
             <button
               type="button"
@@ -478,6 +602,8 @@ export function VoiceAutoFill({ onApply, disabled = false }: VoiceAutoFillProps)
             <p className="mt-2 text-sm italic text-slate-800">&ldquo;{transcript}&rdquo;</p>
           </div>
 
+          <FieldChecklist coverage={extractedIntent.coverage} />
+
           <div className="rounded-xl border border-[#1E3A2B]/15 bg-white p-4 shadow-xs">
             <h4 className="text-xs font-bold uppercase tracking-wider text-[#1E3A2B]">
               AI Extracted Form Parameters
@@ -531,6 +657,42 @@ export function VoiceAutoFill({ onApply, disabled = false }: VoiceAutoFillProps)
                     </span>
                   ) : (
                     <span className="text-slate-400">Not specified</span>
+                  )}
+                </p>
+              </div>
+              <div className="rounded-lg bg-[#FAF6EE] p-2.5">
+                <span className="text-[11px] font-semibold text-[#1E3A2B]/60">Age</span>
+                <p className="text-sm font-bold text-slate-900">
+                  {extractedIntent.age ? (
+                    <span className="inline-flex items-center gap-1 text-emerald-700">✓ {extractedIntent.age} years</span>
+                  ) : (
+                    <span className="text-amber-600">Not heard. Enter it on the form.</span>
+                  )}
+                </p>
+              </div>
+
+              <div className="rounded-lg bg-[#FAF6EE] p-2.5">
+                <span className="text-[11px] font-semibold text-[#1E3A2B]/60">Gender (you confirm before sending)</span>
+                <p className="text-sm font-bold text-slate-900">
+                  {extractedIntent.suggestedGender ? (
+                    <span className="inline-flex items-center gap-1 text-emerald-700">
+                      ✓ {GENDER_LABELS[extractedIntent.suggestedGender] ?? extractedIntent.suggestedGender}
+                    </span>
+                  ) : (
+                    <span className="text-amber-600">Not heard. Choose it on the form.</span>
+                  )}
+                </p>
+              </div>
+
+              <div className="rounded-lg bg-[#FAF6EE] p-2.5 sm:col-span-2">
+                <span className="text-[11px] font-semibold text-[#1E3A2B]/60">New or already running</span>
+                <p className="text-sm font-bold text-slate-900">
+                  {extractedIntent.isNewVenture === null ? (
+                    <span className="text-slate-400">Not specified</span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 text-emerald-700">
+                      ✓ {extractedIntent.isNewVenture ? "Starting a new business" : "Already running"}
+                    </span>
                   )}
                 </p>
               </div>

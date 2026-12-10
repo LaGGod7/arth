@@ -4,6 +4,8 @@ import { z } from "zod";
 import { getAiService } from "@/lib/ai-service";
 import { MockAiService } from "@/lib/ai-service/mock";
 import { requireApplicant } from "@/lib/auth/guards";
+import { spokenCoverage } from "@/lib/voice/coverage";
+import { extractSpokenFields } from "@/lib/voice/spoken-fields";
 
 const intentBodySchema = z.object({
   transcript: z.string().trim().min(3).max(10_000),
@@ -49,13 +51,18 @@ export async function POST(request: Request) {
       });
     }
 
+    const spoken = extractSpokenFields(parsed.data.transcript);
+
     return NextResponse.json({
+      age: spoken.age,
+      isNewVenture: spoken.isNewVenture,
+      coverage: spokenCoverage(parsed.data.transcript),
       projectCategory: result.project_category,
       requestedAmount: result.requested_amount,
       annualIncome: result.annual_income,
       trade: result.trade,
       gender: result.gender,
-      suggestedGender: result.suggested_gender,
+      suggestedGender: result.suggested_gender ?? spoken.gender,
       requiresGenderConfirmation: result.requires_gender_confirmation,
       confidence: result.confidence,
       warnings: result.warnings,

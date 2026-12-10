@@ -7,6 +7,7 @@ import {
   simplifyTermRequestSchema,
 } from "@/lib/ai-service/contracts";
 import type { AiService, OcrCertificateRequest } from "@/lib/ai-service/types";
+import { removeAgePhrases } from "@/lib/voice/spoken-fields";
 
 function parseNumericAmount(text: string): number {
   const normalized = text.toLowerCase().replaceAll(",", "");
@@ -21,7 +22,9 @@ function parseNumericAmount(text: string): number {
   const standardMatch = normalized.match(/(?:₹|rs\.?|inr|ರೂ)?\s*(\d+(?:\.\d+)?)/i);
   return standardMatch ? Number(standardMatch[1]) : 0;
 }
-function extractAmount(text: string): number {
+export function extractAmount(rawText: string): number {
+  // A spoken age such as "35 years old" must never be read as money.
+  const text = removeAgePhrases(rawText);
   const lower = text.toLowerCase();
 
   const postfixLoanRegex = /([0-9.,]+(?:\s*(?:lakhs?|lac|लाख|ಲಕ್ಷ|thousand|हजार|हज़ार|ಸಾವಿರ))?)\s*(?:₹|rs\.?|inr|ರೂ|रुपये)?\s*(?:का|के लिए|ಗಾಗಿ)?\s*(?:loan|कर्ज|लोन|ऋण|ಸಾಲ|ಬೇಕು|funding)/i;
@@ -41,7 +44,7 @@ function extractAmount(text: string): number {
   const sanitized = lower.replace(/(?:income|आय|salary|कमाई|ಆದಾಯ|ಸಂಬಳ)[^.!?]*/gi, "");
   return parseNumericAmount(sanitized || text);
 }
-function extractIncome(text: string): number {
+export function extractIncome(text: string): number {
   const lower = text.toLowerCase();
   const incomeRegex = /(?:income|आय|salary|कमाई|ಆದಾಯ|ಸಂಬಳ)\s*(?:is|of|होती\s*है|है|ಆಗಿದೆ|ಇದೆ)?\s*(?:₹|rs\.?|inr|ರೂ)?\s*([0-9.,]+(?:\s*(?:lakhs?|lac|लाख|ಲಕ್ಷ|thousand|हजार|हज़ार|ಸಾವಿರ))?)/i;
   const match = lower.match(incomeRegex);
@@ -51,7 +54,7 @@ function extractIncome(text: string): number {
   return 0;
 }
 
-function detectTrade(text: string): string {
+export function detectTrade(text: string): string {
   const lower = text.toLowerCase();
   if (lower.includes("tailor") || lower.includes("सिलाई") || lower.includes("दर्जी") || lower.includes("शिंपी") || lower.includes("ಟೈಲರ್") || lower.includes("ಹೊಲಿಗೆ")) {
     return "tailoring";

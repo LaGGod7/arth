@@ -6,6 +6,7 @@ import { z } from "zod";
 import { getAiService, AiServiceError } from "@/lib/ai-service";
 import { requireAdmin, requireApplicant } from "@/lib/auth/guards";
 import { matchSchemes } from "@/lib/matching";
+import { extractSpokenFields } from "@/lib/voice/spoken-fields";
 import { prisma } from "@/lib/prisma";
 
 const supportedLanguageSchema = z.enum(["en", "hi", "kn", "mr", "ta", "te", "bn", "gu"]).default("en");
@@ -18,6 +19,8 @@ export interface IntentActionState {
     annualIncome: number | null;
     trade: string | null;
     suggestedGender: string | null;
+    age: number | null;
+    isNewVenture: boolean | null;
     confidence: number;
     warnings: string[];
   };
@@ -93,13 +96,16 @@ export async function extractApplicantIntentAction(
 
   try {
     const result = await getAiService().extractApplicantIntent(parsed.data);
+    const spoken = extractSpokenFields(parsed.data.transcript);
     return {
       intent: {
         projectCategory: result.project_category,
         requestedAmount: result.requested_amount,
         annualIncome: result.annual_income,
         trade: result.trade,
-        suggestedGender: result.suggested_gender,
+        suggestedGender: result.suggested_gender ?? spoken.gender,
+        age: spoken.age,
+        isNewVenture: spoken.isNewVenture,
         confidence: result.confidence,
         warnings: result.warnings,
       },
