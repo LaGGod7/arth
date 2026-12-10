@@ -64,7 +64,7 @@ async function seedFieldAgent() {
     update: { passwordHash, isActive: true, role: "ASHA_WORKER" },
     create: { email, name: "Demo Field Agent", passwordHash, role: "ASHA_WORKER" },
   });
-  const scheme = await prisma.loanScheme.findFirst({ where: { isActive: true, name: { contains: "MUDRA", mode: "insensitive" } }, select: { id: true } });
+  const scheme = await prisma.loanScheme.findFirst({ where: { isActive: true, name: { contains: "MUDRA Yojana", mode: "insensitive" } }, orderBy: { name: "desc" }, select: { id: true } });
   for (const v of VILLAGERS) {
     const exists = await prisma.ashaCase.findFirst({ where: { workerId: worker.id, village: v.village, applicant: { name: v.name } }, select: { id: true } });
     if (exists) { console.log(`kept   villager ${v.name}`); continue; }
