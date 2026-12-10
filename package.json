@@ -19,7 +19,8 @@
     "db:locations": "tsx scripts/import-location-directory.ts",
     "ai:check": "tsx scripts/ai-check.ts",
     "env:check": "tsx scripts/env-check.ts",
-    "demo:seed": "tsx --conditions=react-server scripts/demo-seed.ts"
+    "demo:seed": "tsx --conditions=react-server scripts/demo-seed.ts",
+    "ci": "npm run lint && npm test && npm run build"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.0",
@@ -51,5 +52,8 @@
     "tsx": "^4.23.12",
     "typescript": "^5",
     "vitest": "^4.1.11"
+  },
+  "engines": {
+    "node": ">=20.19.0"
   }
 }

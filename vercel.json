@@ -1,3 +1,17 @@
 {
-  "crons": [{ "path": "/api/cron/retention", "schedule": "30 21 * * *" }]
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "regions": [
+    "sin1"
+  ],
+  "functions": {
+    "src/app/**": {
+      "maxDuration": 60
+    }
+  },
+  "crons": [
+    {
+      "path": "/api/cron/retention",
+      "schedule": "30 21 * * *"
+    }
+  ]
 }

@@ -10,9 +10,9 @@ import type {
   WhatsAppWebhookEntry,
 } from "@/lib/whatsapp/types";
 
-export function parseWhatsAppWebhook(body: any): WhatsAppIncomingMessage[] {
+export function parseWhatsAppWebhook(body: unknown): WhatsAppIncomingMessage[] {
   const messages: WhatsAppIncomingMessage[] = [];
-  const entries: WhatsAppWebhookEntry[] = body?.entry || [];
+  const entries: WhatsAppWebhookEntry[] = (body as { entry?: WhatsAppWebhookEntry[] } | null | undefined)?.entry || [];
 
   for (const entry of entries) {
     for (const change of entry.changes || []) {
