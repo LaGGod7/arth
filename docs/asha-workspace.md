@@ -11,3 +11,7 @@ The workflow is: save details, choose a scheme meeting the checked requirements,
 Workers can see document rejection reasons and application status history. Follow-up dates and private worker notes are saved in the case. These are dashboard reminders, not automatic calls, messages or officer notifications. Documents can be added while draft or submitted; once officer review starts, corrections need officer coordination.
 
 Consent is a worker attestation with timestamp and version, not a recording or signature. A worker cannot claim an existing application merely by knowing a phone number. Reassignment and linking assisted profiles to future self-service accounts are outside this implementation.
+
+## Demo account (local testing)
+
+`FIELD_AGENT_EMAIL=agent@example.test FIELD_AGENT_PASSWORD=<12+ characters> npm run demo:seed` creates a field-agent user and five made-up villagers: two drafts (one with a follow-up due), two submitted, and one under review with a rejected document. It is safe to re-run. Do not use it in production.
