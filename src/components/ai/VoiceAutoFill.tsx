@@ -45,6 +45,12 @@ export function VoiceAutoFill({ onApply, disabled = false }: VoiceAutoFillProps)
   const [detectedLanguage, setDetectedLanguage] = useState("en");
   const [confidence, setConfidence] = useState<number>(0.95);
   const [extractedIntent, setExtractedIntent] = useState<ExtractedVoiceIntent | null>(null);
+  // The last recording, kept so the person can listen to what the microphone actually captured.
+  const [recordingUrl, setRecordingUrl] = useState<string | null>(null);
+  const [recordingInfo, setRecordingInfo] = useState<{ kb: number; seconds: number; quiet: boolean } | null>(null);
+  const peakRef = useRef(0);
+  const secondsRef = useRef(0);
+  const recordingUrlRef = useRef<string | null>(null);
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
@@ -56,6 +62,7 @@ export function VoiceAutoFill({ onApply, disabled = false }: VoiceAutoFillProps)
   useEffect(() => {
     return () => {
       cleanupAudio();
+      if (recordingUrlRef.current) URL.revokeObjectURL(recordingUrlRef.current);
     };
   }, []);
 
@@ -82,6 +89,14 @@ export function VoiceAutoFill({ onApply, disabled = false }: VoiceAutoFillProps)
     setError(null);
     audioChunksRef.current = [];
     setRecordingSeconds(0);
+    peakRef.current = 0;
+    secondsRef.current = 0;
+    if (recordingUrlRef.current) {
+      URL.revokeObjectURL(recordingUrlRef.current);
+      recordingUrlRef.current = null;
+    }
+    setRecordingUrl(null);
+    setRecordingInfo(null);
 
     try {
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -107,8 +122,11 @@ export function VoiceAutoFill({ onApply, disabled = false }: VoiceAutoFillProps)
         analyserRef.current = analyser;
 
         const dataArray = new Uint8Array(analyser.frequencyBinCount);
+        const waveArray = new Uint8Array(analyser.fftSize);
         const updateVisualizer = () => {
           if (analyserRef.current) {
+            analyserRef.current.getByteTimeDomainData(waveArray);
+            for (const sample of waveArray) peakRef.current = Math.max(peakRef.current, Math.abs(sample - 128));
             analyserRef.current.getByteFrequencyData(dataArray);
             const levels = [
               Math.max(12, (dataArray[1] || 0) / 2.5),
@@ -154,6 +172,11 @@ export function VoiceAutoFill({ onApply, disabled = false }: VoiceAutoFillProps)
         });
         stream.getTracks().forEach((track) => track.stop());
         if (audioBlob.size > 0) {
+          const url = URL.createObjectURL(audioBlob);
+          recordingUrlRef.current = url;
+          setRecordingUrl(url);
+          // Peak is 0 to 128. Under about 4 means the microphone gave almost no sound.
+          setRecordingInfo({ kb: Math.round(audioBlob.size / 1024), seconds: secondsRef.current, quiet: peakRef.current < 4 });
           await processRecordedAudio(audioBlob);
         } else {
           setState("idle");
@@ -166,6 +189,7 @@ export function VoiceAutoFill({ onApply, disabled = false }: VoiceAutoFillProps)
 
       timerRef.current = setInterval(() => {
         setRecordingSeconds((prev) => {
+          secondsRef.current = prev + 1;
           if (prev >= 45) {
             stopRecording();
             return prev;
@@ -330,6 +354,27 @@ export function VoiceAutoFill({ onApply, disabled = false }: VoiceAutoFillProps)
           >
             ✕
           </button>
+        </div>
+      )}
+
+
+      {recordingUrl && state !== "recording" && (
+        <div className="mt-4 rounded-xl border border-[#1E3A2B]/15 bg-white p-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-bold uppercase tracking-wider text-[#1E3A2B]">Your recording</span>
+            {recordingInfo && (
+              <span className="text-[11px] font-medium text-slate-600">
+                about {recordingInfo.seconds}s · {recordingInfo.kb} KB
+              </span>
+            )}
+          </div>
+          <audio className="mt-2 w-full" controls src={recordingUrl} aria-label="Play back your recording" />
+          {recordingInfo?.quiet && (
+            <p className="mt-2 rounded-lg bg-amber-50 p-2.5 text-xs font-medium text-amber-800" role="alert">
+              The microphone picked up almost no sound. Play the recording: if you cannot hear yourself, choose the right
+              microphone in your browser or system sound settings, move closer, and try again.
+            </p>
+          )}
         </div>
       )}
 
