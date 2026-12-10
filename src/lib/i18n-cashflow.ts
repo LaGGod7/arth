@@ -75,6 +75,7 @@ export const cashflowMessages: Record<string, readonly [string, string]> = {
   "Months to repay": ["ಮರುಪಾವತಿಗೆ ತಿಂಗಳುಗಳು", "चुकाने के महीने"],
   "Check": ["ಪರಿಶೀಲಿಸಿ", "जाँचें"],
   "Those numbers were out of range, so a standard example is shown.": ["ಆ ಸಂಖ್ಯೆಗಳು ಮಿತಿ ಮೀರಿವೆ, ಆದ್ದರಿಂದ ಒಂದು ಪ್ರಮಾಣಿತ ಉದಾಹರಣೆ ತೋರಿಸಲಾಗಿದೆ.", "वे संख्याएँ सीमा से बाहर थीं, इसलिए एक मानक उदाहरण दिखाया गया है।"],
+  "At this rate and time, your usual surplus supports a loan of about": ["ಈ ದರ ಮತ್ತು ಅವಧಿಯಲ್ಲಿ, ನಿಮ್ಮ ಸಾಮಾನ್ಯ ಉಳಿತಾಯ ಸುಮಾರು ಇಷ್ಟು ಸಾಲವನ್ನು ಬೆಂಬಲಿಸುತ್ತದೆ:", "इस दर और अवधि पर, आपकी सामान्य बचत लगभग इतने ऋण को सहारा देती है:"],
   "Monthly EMI": ["ಮಾಸಿಕ EMI", "मासिक EMI"],
   "Comfortable: the EMI fits within what your shop can safely repay.": ["ಆರಾಮದಾಯಕ: ಈ EMI ನಿಮ್ಮ ಅಂಗಡಿ ಸುರಕ್ಷಿತವಾಗಿ ಮರುಪಾವತಿ ಮಾಡಬಹುದಾದ ಮಿತಿಯೊಳಗಿದೆ.", "आरामदायक: यह EMI उस सीमा में है जो आपकी दुकान सुरक्षित रूप से चुका सकती है।"],
   "Tight: possible, but little room if a month is slow.": ["ಬಿಗಿ: ಸಾಧ್ಯ, ಆದರೆ ಒಂದು ತಿಂಗಳು ಮಂದವಾದರೆ ಅವಕಾಶ ಕಡಿಮೆ.", "तंग: संभव है, लेकिन कोई महीना धीमा रहे तो गुंजाइश कम है।"],
