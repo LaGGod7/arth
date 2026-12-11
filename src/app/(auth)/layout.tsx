@@ -19,7 +19,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
         {/* Top Header inside Left Hero */}
         <div className="relative z-10 flex items-center gap-3.5">
           <Image
-            src="/images/arth-logo.png"
+            src="/images/arth-mark.png"
             alt="Arth logo"
             width={52}
             height={52}

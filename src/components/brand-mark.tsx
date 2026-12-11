@@ -5,7 +5,7 @@ export function BrandMark({ href = "/", inverse = false }: { href?: string; inve
   return (
     <Link className={`inline-flex items-center gap-3.5 font-bold tracking-tight ${inverse ? "text-white" : "text-black"}`} href={href}>
       <Image
-        src="/images/arth-logo.png"
+        src="/images/arth-mark.png"
         alt="Arth logo"
         width={48}
         height={48}
