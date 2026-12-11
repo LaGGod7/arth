@@ -44,12 +44,29 @@ export function extractAmount(rawText: string): number {
   const sanitized = lower.replace(/(?:income|आय|salary|कमाई|ಆದಾಯ|ಸಂಬಳ)[^.!?]*/gi, "");
   return parseNumericAmount(sanitized || text);
 }
-export function extractIncome(text: string): number {
-  const lower = text.toLowerCase();
-  const incomeRegex = /(?:income|आय|salary|कमाई|ಆದಾಯ|ಸಂಬಳ)\s*(?:is|of|होती\s*है|है|ಆಗಿದೆ|ಇದೆ)?\s*(?:₹|rs\.?|inr|ರೂ)?\s*([0-9.,]+(?:\s*(?:lakhs?|lac|लाख|ಲಕ್ಷ|thousand|हजार|हज़ार|ಸಾವಿರ))?)/i;
-  const match = lower.match(incomeRegex);
-  if (match && match[1]) {
-    return parseNumericAmount(match[1]);
+const INCOME_WORD = /(?:\bincome|\bsalary|\bearnings?|\bearns?\b|आय|आमदनी|कमाई|कमाता|कमाती|कमाते|उत्पन्न|ಆದಾಯ|ಸಂಬಳ|ಗಳಿಕೆ)/i;
+const MONTHLY_HINT = /(?:monthly|per\s*month|a\s*month|each\s*month|every\s*month|\/\s*month|मासिक|महीने|महिने|माह|ತಿಂಗಳ)/i;
+const AMOUNT_AFTER = /(?:₹|rs\.?|inr|ರೂ|रुपये|rupees?)?\s*([0-9][0-9.,]*(?:\s*(?:lakhs?|lacs?|lac|लाख|ಲಕ್ಷ|thousand|हजार|हज़ार|ಸಾವಿರ))?)/i;
+
+/**
+ * Income from any wording: "annual income is 2.4 lakh", "family income 20000 per month", "I earn 15,000 a month".
+ * Always returned as a YEARLY figure, because that is what the form asks for; monthly amounts are multiplied by 12.
+ */
+export function extractIncome(rawText: string): number {
+  const text = removeAgePhrases(rawText).toLowerCase();
+  // Look at each sentence separately so a loan amount in the next sentence is not mistaken for income.
+  for (const sentence of text.split(/[.!?]+(?=\s|$)|[\n।]+/)) {
+    const word = sentence.match(INCOME_WORD);
+    if (!word || word.index === undefined) continue;
+    const afterWord = sentence.slice(word.index + word[0].length);
+    // the amount may follow within a few filler words ("is", "of about", "family", "per month is")
+    const window = afterWord.slice(0, 60);
+    const match = window.match(new RegExp(AMOUNT_AFTER.source, "i"));
+    if (!match || !match[1]) continue;
+    const value = parseNumericAmount(match[1]);
+    if (value <= 0) continue;
+    const monthly = MONTHLY_HINT.test(sentence);
+    return monthly ? value * 12 : value;
   }
   return 0;
 }

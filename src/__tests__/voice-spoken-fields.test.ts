@@ -48,3 +48,21 @@ describe("spoken fields", () => {
     expect(spokenCoverage("")).toMatchObject({ age: false, gender: false });
   });
 });
+
+describe("income wording", () => {
+  const income = (t: string) => new MockAiService().extractApplicantIntent({ transcript: t, language: "en" }).then((r) => r.annual_income);
+  it("reads annual, family and household income", async () => {
+    expect(await income("My annual income is 2.4 lakh and I need a loan of 1 lakh for my shop")).toBe(240000);
+    expect(await income("my family income is 3 lakh rupees a year")).toBe(300000);
+    expect(await income("household income of 1,80,000, need loan 50000")).toBe(180000);
+  });
+  it("turns monthly income into yearly", async () => {
+    expect(await income("my family income is 20000 per month, I need a loan of 2 lakh")).toBe(240000);
+    expect(await income("I earn 15000 a month")).toBe(180000);
+  });
+  it("ticks income for any form of it", () => {
+    expect(spokenCoverage("my annual income is 2.4 lakh").income).toBe(true);
+    expect(spokenCoverage("family income is 20000 per month").income).toBe(true);
+    expect(spokenCoverage("I need a loan of 2 lakh").income).toBe(false);
+  });
+});
