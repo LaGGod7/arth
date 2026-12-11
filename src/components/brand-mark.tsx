@@ -9,7 +9,7 @@ export function BrandMark({ href = "/", inverse = false }: { href?: string; inve
         alt="Arth logo"
         width={48}
         height={48}
-        className="size-12 rounded-full object-contain bg-white p-0.5 shadow-md"
+        className="size-12 shrink-0 rounded-full object-contain drop-shadow-[0_2px_6px_rgba(30,58,43,0.35)]"
       />
       <span className="text-xl font-serif">Arth</span>
     </Link>

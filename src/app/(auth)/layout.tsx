@@ -23,7 +23,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
             alt="Arth logo"
             width={52}
             height={52}
-            className="size-13 rounded-full object-contain bg-white p-0.5 shadow-lg"
+            className="size-13 shrink-0 rounded-full object-contain drop-shadow-[0_2px_10px_rgba(0,0,0,0.45)]"
           />
           <span className="font-serif text-3xl font-normal text-white tracking-tight">Arth</span>
         </div>
