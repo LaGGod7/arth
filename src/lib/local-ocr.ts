@@ -43,7 +43,7 @@ async function* pages(file: Blob) {
 
 export async function scanCertificate(file: Blob, kind: CertificateKind, language: string, notify: (message: string) => void) {
   notify("Loading the local scanner…");
-  const { createWorker, OEM } = await import("tesseract.js");
+  const { createWorker, OEM, PSM } = await import("tesseract.js");
   let page = 0;
   const worker = await createWorker(language, OEM.LSTM_ONLY, {
     workerPath: "/ocr/worker.min.js", workerBlobURL: false,
@@ -55,15 +55,46 @@ export async function scanCertificate(file: Blob, kind: CertificateKind, languag
   });
   try {
     let text = "";
+    let alternative = "";
     for await (const canvas of pages(file)) {
       page++;
       notify("Reading page " + page + "…");
       const { data } = await worker.recognize(canvas);
       text += data.text + "\n";
       const fields = readFields(text, kind);
-      if (fields.name && fields.value && fields.expiry) return fields;
+      if (fields.name && fields.value && fields.expiry) break;
+      if (!fields.name || !fields.value || (!fields.expiry && /ಮಾನ್ಯತೆ|वैधता|valid until|valid till/i.test(data.text))) {
+        // Sparse text segmentation can recover separated labels and values in forms.
+        const primaryLanguage = language.split("+")[0];
+        try {
+          if (primaryLanguage !== language) await worker.reinitialize(primaryLanguage);
+          await worker.setParameters({ tessedit_pageseg_mode: PSM.SPARSE_TEXT });
+          const smaller = document.createElement("canvas");
+          const scale = Math.min(1, 1500 / Math.max(canvas.width, canvas.height));
+          smaller.width = Math.round(canvas.width * scale);
+          smaller.height = Math.round(canvas.height * scale);
+          smaller.getContext("2d")!.drawImage(canvas, 0, 0, smaller.width, smaller.height);
+          const retry = await worker.recognize(smaller);
+          alternative += retry.data.text + "\n";
+        } catch {
+          // Keep the first pass usable when the optional second pass fails.
+        } finally {
+          if (primaryLanguage !== language) await worker.reinitialize(language);
+          await worker.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_BLOCK });
+        }
+      }
     }
-    return readFields(text, kind);
+    const primary = readFields(text, kind);
+    const fallback = readFields(alternative, kind);
+    return {
+      fields: {
+        name: primary.name || fallback.name,
+        value: primary.value || fallback.value,
+        // A retry may silently drop a digit from an invalid date. Leave it for review.
+        expiry: primary.expiry && fallback.expiry && primary.expiry !== fallback.expiry ? "" : primary.expiry,
+      },
+      transcript: [text, alternative].filter(Boolean).join("\n— Second scan —\n"),
+    };
   } finally {
     await worker.terminate();
   }

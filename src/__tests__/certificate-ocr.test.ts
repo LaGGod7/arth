@@ -1,6 +1,23 @@
 import { expect, it } from "vitest";
 import { readFields, reviewedFields } from "@/lib/certificate-fields";
 
+it("reads a Kannada certificate with the holder on a separate line", () => {
+  const text = "1. ಅರ್ಜಿದಾರರ ಹೆಸರು:\nಶ್ರೀ ರವಿ ಕುಮಾರ್ ಬಿನ್ ರಾಮ\nವಾರ್ಷಿಕ ಆದಾಯ: ರೂ. ೬,೦೦೦.೦೦\nಮಾನ್ಯತೆ: 31/03/2028";
+  expect(readFields(text, "income")).toEqual({ name: "ರವಿ ಕುಮಾರ್", value: "6000.00", expiry: "2028-03-31" });
+});
+
+it("extracts the Hindi applicant separately from the parent", () => {
+  const text = "प्रमाणित किया जाता है कि श्री रवि कुमार पुत्र राम निवासी दिल्ली\nवार्षिक आय: ₹ ६,०००\n३१.०३.२०२८ तक वैध";
+  expect(readFields(text, "income")).toEqual({ name: "रवि कुमार", value: "6000", expiry: "2028-03-31" });
+});
+
+it("supports multilingual category labels and does not use an issue date as expiry", () => {
+  expect(readFields("आवेदक का नाम: सीमा\nजाति का नाम: OBC\nजारी दिनांक: 14/05/2025", "caste"))
+    .toEqual({ name: "सीमा", value: "OBC", expiry: "" });
+  expect(readFields("ಹೆಸರು: ರವಿ\nಪ್ರವರ್ಗ:\n2A\nಮಾನ್ಯತೆ: 31/03/0008", "caste"))
+    .toEqual({ name: "ರವಿ", value: "2A", expiry: "" });
+});
+
 it("extracts Indian currency and expiry without treating certificate numbers as income", () => {
   const fields = readFields("Certificate No: 3721\nName: Test Holder\nAnnual Income: Rs. 1,80,000/-\nValid until: 31/03/2028", "income");
   expect(fields).toEqual({ name: "Test Holder", value: "180000", expiry: "2028-03-31" });
