@@ -1,5 +1,24 @@
 import { expect, it } from "vitest";
-import { readFields, reviewedFields } from "@/lib/certificate-fields";
+import { readFields, reviewedFields, selectedField } from "@/lib/certificate-fields";
+
+it.each([" ", "\n"])("reads the Assam e-District narrative across OCR line breaks (%j)", separator => {
+  const text = [
+    "ANNUAL INCOME CERTIFICATE", "RELATIVE EXAMPLE / HOLDER SAMPLE", "PENSION Rs. 12345",
+    "This is to certify that", "HOLDER SAMPLE son/ daughter/", "wife of RELATIVE EXAMPLE",
+    "Village / Town EXAMPLE whose total annual", "income from PENSION is Rs.",
+    "12345(Rupees Twelve Thousand Three Hundred Forty Five) only.",
+    "This certificate is valid for one year from the date of issue", "Date: 05-10-2021",
+  ].join(separator);
+  expect(readFields(text, "income")).toEqual({ name: "HOLDER SAMPLE", value: "12345", expiry: "" });
+});
+
+it("allows selected values to fill fields without copying the transcript", () => {
+  expect(selectedField("SAMPLE\nNAME", "name", "income")).toBe("SAMPLE NAME");
+  expect(selectedField("Rs. 1,23,456/-", "value", "income")).toBe("123456");
+  expect(selectedField("OBC", "value", "caste")).toBe("OBC");
+  expect(selectedField("1234 5678", "value", "income")).toBe("");
+  expect(selectedField("31/03/2028", "expiry", "income")).toBe("2028-03-31");
+});
 
 it("reads a Kannada certificate with the holder on a separate line", () => {
   const text = "1. ಅರ್ಜಿದಾರರ ಹೆಸರು:\nಶ್ರೀ ರವಿ ಕುಮಾರ್ ಬಿನ್ ರಾಮ\nವಾರ್ಷಿಕ ಆದಾಯ: ರೂ. ೬,೦೦೦.೦೦\nಮಾನ್ಯತೆ: 31/03/2028";

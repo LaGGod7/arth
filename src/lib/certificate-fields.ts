@@ -9,13 +9,28 @@ const honorific = /^(?:sri|shri|smt|kumari|mr|mrs|ms|ಶ್ರೀಮತಿ|ಶ�
 const relation = /(?:[,;|()]|\s+(?:[sdw]\s*[/.]\s*o\b|son of|daughter of|wife of|resident of|aged?\b|ಬಿನ್|ಬಿನ|ತಂದೆ|ಗಂಡ|ವಯಸ್ಸು|ವಿಳಾಸ|ಇವರು|ರವರು|ಪುತ್ರ|ಮಗಳು|ಮಗ |ನಿವಾಸಿ|पुत्र|पुत्री|पत्नी|पिता|पति|निवासी|उम्र|का पता|की वार्षिक|का वार्षिक|वार्षिक आय|annual income|category\b|caste\b))/iu;
 
 function holderName(lines: string[]) {
+  // Assam e-District prints the relative first in its header, then the applicant
+  // in a sentence that can span several OCR lines. Prefer that explicit subject.
+  const sentence = lines.join(" ").match(
+    /(?:certify|certified)\s+that\s*[:,]?\s*([\p{L}\p{M} .’'-]{2,150}?)\s*,?\s+(?:(?:son|daughter|wife)(?:\s*\/\s*(?:son|daughter|wife))*\s+of\b|[sdw]\s*[/.]\s*o\b)/iu,
+  );
+  if (sentence) {
+    const holder = sentence[1].trim().replace(honorific, "");
+    if (holder && holder.split(" ").length <= 8) return holder;
+  }
   for (const [i, line] of lines.entries()) {
     const label = line.match(holderLabel);
     const body = label ? line.slice(label[0].length) :
-      line.replace(/^.*?(?:this is to certify that|प्रमाणित किया जाता है कि|प्रमाणित किया जाता है की|ಇದು ದೃಢೀಕರಿಸುವುದೇನೆಂದರೆ)\s*/iu, "");
+      line.replace(/^.*?(?:(?:certify|certified)\s+that|प्रमाणित किया जाता है कि|प्रमाणित किया जाता है की|ಇದು ದೃಢೀಕರಿಸುವುದೇನೆಂದರೆ)\s*/iu, "");
     const rest = body.replace(/^[\s:|–-]+/u, "");
-    if (!label && !honorific.test(rest)) continue;
-    const candidate = (rest || lines[i + 1] || "").replace(honorific, "").split(relation)[0].trim();
+    const narrative = !label && body !== line;
+    if (!label && !honorific.test(rest) && !narrative) continue;
+    const subject = (rest || lines[i + 1] || "")
+      .replace(/^(?:(?:sri|shri|smt|kum(?:ari)?|miss|mrs?|ms)\b[./\s:-]*)+/iu, "")
+      .replace(honorific, "").trim() || lines[i + 1] || "";
+    const candidate = subject.split(relation)[0]
+      .split(/\s+(?:residing|resides|is a resident|belongs to|has an? annual|aged|of (?:village|ward)|s\/o|d\/o|w\/o)\b/i)[0].trim();
+    if (narrative && !honorific.test(rest) && candidate === subject && !relation.test(lines[i + 1] ? " " + lines[i + 1] : "")) continue;
     if (/[a-z]/i.test(candidate) && /[\u0900-\u097f\u0c80-\u0cff]/u.test(candidate)) continue;
     if (/^(?:of\b|father|mother|ತಂದೆ|ತಾಯಿ|पिता|माता|आय|नाम|ವಾರ್ಷಿಕ|income\b|category\b|valid\b|date\b|तहसीलदार|ತಹಶೀಲ್ದಾರ್)/iu.test(candidate)) continue;
     if (/^[\p{L}][\p{L}\p{M} .’'-]{1,149}$/u.test(candidate) && candidate.split(" ").length <= 8) return candidate;
@@ -41,16 +56,44 @@ function expiryDate(lines: string[]) {
   return "";
 }
 
+function normalizeText(text: string) {
+  return text.normalize("NFC").replace(/[\u200b-\u200d\ufeff]/g, "")
+    .replace(/[०-९೦-೯]/gu, digit => String(digit.charCodeAt(0) - (digit >= "೦" ? 0xce6 : 0x966)));
+}
+
+export function selectedField(text: string, target: keyof ReviewFields, kind: CertificateKind) {
+  const value = normalizeText(text).trim().replace(/\s+/g, " ");
+  if (target === "expiry") return expiryDate(["Valid until: " + value]);
+  if (target === "value" && kind === "income") {
+    const amount = value.replace(/^(?:rs\.?|inr|₹)\s*/i, "").replace(/\s*\/-$/, "").replace(/,\s*/g, "");
+    return /^\d{1,12}(?:\.\d{1,2})?$/.test(amount) ? amount : "";
+  }
+  return value.length <= 200 ? value : "";
+}
+
+function annualAmount(lines: string[]) {
+  const text = lines.join(" ");
+  const label = /(?:annual\s+(?:(?:family|total|gross)\s+)?[iIl1]ncome|yearly income|income (?:per annum|from all sources)|ವಾರ್ಷಿಕ\s*(?:ಕುಟುಂಬದ\s*)?(?:ಆದಾಯ|ವರಮಾನ)|वार्षिक\s*(?:पारिवारिक\s*)?आय|सालाना आय)/iu;
+  const values = new Set<string>();
+  for (const match of text.matchAll(/(?:₹|\bRs\.?|\bINR|ರೂ\.?|रु\.?)\s*[:=-]?\s*(\d+(?:,\s*\d{2,3})*(?:\.\d{1,2})?)(?![\d,])/giu)) {
+    const prefix = text.slice(Math.max(0, match.index - 160), match.index);
+    const suffix = text.slice(match.index + match[0].length, match.index + match[0].length + 70);
+    if (/(?:monthly|fee|stamp duty|tax payable|per month)/i.test(prefix.slice(-40)) || /^\s*(?:\/-)?\s*per month/i.test(suffix)) continue;
+    if (label.test(prefix) || /(?:per annum|per year|annually)/i.test(suffix)) values.add(match[1].replace(/[,\s]/g, ""));
+  }
+  if (values.size) return values.size === 1 ? [...values][0] : "";
+  const amount = text.split(label)[1]?.match(/^[\s:–-]*(?:is\s+|of\s+)?(\d+(?:,\s*\d{2,3})*(?:\.\d{1,2})?)(?![\d,/-])/iu);
+  return amount?.[1].replace(/[,\s]/g, "") ?? "";
+}
+
 export function readFields(text: string, kind: CertificateKind): ReviewFields {
-  const lines = text.normalize("NFC").replace(/[\u200b-\u200d\ufeff]/g, "")
-    .replace(/[०-९೦-೯]/gu, digit => String(digit.charCodeAt(0) - (digit >= "೦" ? 0xce6 : 0x966)))
+  const lines = normalizeText(text)
     .split(/\r?\n/).map(line => line.trim().replace(/\s+/g, " ").replace(/^(?:\d{1,2}[.)](?!\d)|[|•])\s*/, "")).filter(Boolean);
   const joined = lines.map((line, i) => /[:–-]$/.test(line) || expiryLabel.test(line) && !/\d/.test(line)
     ? line + " " + (lines[i + 1] ?? "") : line);
   const match = (pattern: RegExp) => joined.map(line => line.match(pattern)?.[1]?.trim()).find(Boolean) ?? "";
   const category = match(/^(?:caste(?: category)?|category|community|ಜಾತಿ(?:ಯ ಹೆಸರು)?|ಪ್ರವರ್ಗ|जाति(?: का नाम)?|श्रेणी|वर्ग)(?:\s*[:\-–]\s*|\s+)(?!\s*(?:certificate|ಪ್ರಮಾಣ|प्रमाण))(.{1,100})$/iu);
-  const amount = match(/(?:annual (?:family )?income|yearly income|ವಾರ್ಷಿಕ\s*(?:ಕುಟುಂಬದ\s*)?(?:ಆದಾಯ|ವರಮಾನ)|वार्षिक\s*(?:पारिवारिक\s*)?आय|सालाना आय)[^\d\n]{0,40}(\d+(?:,\s*\d{2,3})*(?:\.\d{1,2})?)(?![\d,.])/iu);
-  return { name: holderName(lines), value: kind === "income" ? amount.replace(/[,\s]/g, "") : category, expiry: expiryDate(joined) };
+  return { name: holderName(lines), value: kind === "income" ? annualAmount(lines) : category, expiry: expiryDate(joined) };
 }
 
 const field = z.string().trim().min(1).max(200);

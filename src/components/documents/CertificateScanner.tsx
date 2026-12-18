@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { confirmDocumentExtractionAction, loadCertificateAction } from "@/app/(applicant)/documents/actions";
-import { reviewedFields, type CertificateKind, type ReviewFields } from "@/lib/certificate-fields";
+import { reviewedFields, selectedField, type CertificateKind, type ReviewFields } from "@/lib/certificate-fields";
 
 interface Props {
   applicationId: string;
@@ -13,10 +13,23 @@ interface Props {
 export function CertificateScanner({ applicationId, documentId, kind }: Props) {
   const [language, setLanguage] = useState("kan+eng");
   const [transcript, setTranscript] = useState("");
+  const textBox = useRef<HTMLTextAreaElement>(null);
   const [fields, setFields] = useState<ReviewFields | null>(null);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const income = kind === "income";
+
+  function fill(target: keyof ReviewFields) {
+    const box = textBox.current;
+    if (!fields || !box) return;
+    const value = selectedField(box.value.slice(box.selectionStart, box.selectionEnd), target, kind);
+    if (!value) {
+      setMessage("Highlight just the value in the scanned text, then choose the matching field.");
+      return;
+    }
+    setFields({ ...fields, [target]: value });
+    setMessage("Field updated. Check the value against the original before confirming.");
+  }
 
   async function scan() {
     setBusy(true);
@@ -81,7 +94,13 @@ export function CertificateScanner({ applicationId, documentId, kind }: Props) {
       {transcript && (
         <details className="rounded-lg border p-3">
           <summary className="cursor-pointer font-semibold">Show scanned text on this device</summary>
-          <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap break-words font-sans">{transcript}</pre>
+          <p className="my-2">Highlight a value, then choose where to put it.</p>
+          <textarea ref={textBox} readOnly aria-label="Scanned certificate text" className="h-44 w-full p-2" value={transcript} />
+          <div className="mt-2 flex flex-wrap gap-3">
+            <button type="button" disabled={busy} className="underline" onClick={() => fill("name")}>Use as name</button>
+            <button type="button" disabled={busy} className="underline" onClick={() => fill("value")}>Use as {income ? "income" : "category"}</button>
+            <button type="button" disabled={busy} className="underline" onClick={() => fill("expiry")}>Use as expiry</button>
+          </div>
         </details>
       )}
       {fields && (
@@ -99,6 +118,9 @@ export function CertificateScanner({ applicationId, documentId, kind }: Props) {
               <input className="field" type="date" value={fields.expiry}
                 onChange={event => setFields({ ...fields, expiry: event.target.value })} />
             </label>
+            {!fields.expiry && /valid for (?:one|1) year from (?:the )?date of issue/i.test(transcript.replace(/\s+/g, " ")) && (
+              <p>The scan says this certificate is valid for one year from issue. Leave this optional field blank unless you can confirm the expiry date.</p>
+            )}
             <div className="flex flex-wrap gap-3">
               <button type="submit" className="button-primary">{income ? "Confirm and apply income" : "Confirm details"}</button>
               <button type="button" className="button-secondary" onClick={() => { setFields(null); setTranscript(""); setMessage(""); }}>Discard and rescan</button>

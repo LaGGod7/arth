@@ -65,7 +65,8 @@ export async function scanCertificate(file: Blob, kind: CertificateKind, languag
       if (fields.name && fields.value && fields.expiry) break;
       if (!fields.name || !fields.value || (!fields.expiry && /ಮಾನ್ಯತೆ|वैधता|valid until|valid till/i.test(data.text))) {
         // Sparse text segmentation can recover separated labels and values in forms.
-        const primaryLanguage = language.split("+")[0];
+        const primaryLanguage = /(?:this is to certify|annual income certificate|income from|government of)/i.test(data.text)
+          ? "eng" : language.split("+")[0];
         try {
           if (primaryLanguage !== language) await worker.reinitialize(primaryLanguage);
           await worker.setParameters({ tessedit_pageseg_mode: PSM.SPARSE_TEXT });
