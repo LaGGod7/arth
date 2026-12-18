@@ -82,7 +82,12 @@ export async function uploadDocumentAction(
         checksum,
       },
     });
-  } catch {
+  } catch (error) {
+    // The person sees a generic message; the real cause goes to the server log (never the file or any secret).
+    console.error(
+      "[documents] upload failed:",
+      error instanceof Error ? `${error.name}: ${error.message}` : typeof error === "object" ? JSON.stringify(error) : String(error),
+    );
     if (asset) {
       await deleteDocumentAsset({
         publicId: asset.publicId,
