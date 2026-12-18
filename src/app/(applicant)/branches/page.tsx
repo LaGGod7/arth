@@ -244,12 +244,15 @@ export default async function BranchesPage({ searchParams }: PageProps) {
         <div className="sticky top-6 h-fit">
           <div className="panel p-2">
             {center ? <BranchMap
+              key={JSON.stringify([center.latitude, center.longitude, radiusKm, selectedScheme?.id, confirmedOnly])}
+              radiusKm={radiusKm}
               branches={[...directory.branches, ...rankedBranches]}
               centerLat={center.latitude}
               centerLng={center.longitude}
               centerLabel={center.label}
             /> : <div className="grid min-h-[420px] place-items-center p-8 text-center text-slate-600">{locationMessage}</div>}
-            <div className="mt-3 flex items-center justify-between px-2 text-xs text-slate-500">
+            {center && <p className="mt-2 px-2 text-xs text-slate-600">Red dot = search center. Tap a dark group to see all its branches, or zoom in to separate pins.</p>}
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 px-2 text-xs text-slate-500">
               <div className="flex items-center gap-3">
                 <span className="flex items-center gap-1">
                   <span className="size-3 rounded-full bg-teal-600 inline-block" /> Excellent fit (≥60)
