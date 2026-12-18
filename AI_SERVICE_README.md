@@ -104,7 +104,7 @@ In provider mode, configure `AI_SERVICE_MODE=providers`, include `gemini` in
 `AI_PROVIDER_ORDER`, and set `GEMINI_API_KEY` and `GEMINI_MODEL` on the server.
 Use an account approved for sensitive document processing. Test with synthetic
 documents for demos. Uploading alone does not start OCR. The applicant starts
-each extraction with the Scan with Gemini button.
+each extraction with the Scan button.
 Certificate files go only to Gemini, bypass the shared AI cache, and have a
 45-second provider timeout. Extracted fields require applicant review.
 OCR cannot establish authenticity. Failed uploads can use the same scan button.

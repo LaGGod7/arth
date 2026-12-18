@@ -74,11 +74,17 @@ export async function deleteDocumentAsset(asset: {
   deliveryType: string;
 }) {
   const client = getCloudinary();
-  await client.uploader.destroy(asset.publicId, {
+  const options = {
     resource_type: asset.resourceType,
     type: asset.deliveryType,
     invalidate: true,
-  });
+    timeout: 10_000,
+  };
+  const response = await client.uploader.destroy(asset.publicId, options);
+  // A retry after a database commit failure can find the asset already gone.
+  if (response?.result !== "ok" && response?.result !== "not found") {
+    throw new Error("Storage did not confirm document removal");
+  }
 }
 
 export function createDocumentDownloadUrl(asset: {

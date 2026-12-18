@@ -8,6 +8,7 @@ import {
 } from "@/app/(applicant)/documents/actions";
 import { ocrCertificateResponseSchema } from "@/lib/ai-service/contracts";
 import { SubmitButton } from "@/components/forms/SubmitButton";
+import { RemoveDocument } from "./RemoveDocument";
 
 interface ApplicationDocument {
   id: string;
@@ -42,6 +43,9 @@ export function ApplicationDocuments({
         <div>
           <h2 className="text-xl font-bold text-slate-950"><T>Uploaded documents</T></h2>
           <p className="mt-1 text-sm text-slate-600">Track officer decisions and correction reasons for each file.</p>
+          {canManage && process.env.AI_SERVICE_MODE === "providers" && documents.some(d =>
+            (d.type === DocumentType.CASTE_CERTIFICATE || d.type === DocumentType.INCOME_PROOF) && !d.ocrConfirmedAt
+          ) && <p className="mt-1 text-xs text-slate-500">Scan sends the selected certificate to Google Gemini for text extraction.</p>}
         </div>
         <span className="rounded-full bg-slate-100 px-3 py-1 text-sm font-bold text-slate-700">
           {documents.length}
@@ -95,12 +99,14 @@ export function ApplicationDocuments({
                   </form>
                   {canManage && supportsOcr && document.status !== DocumentStatus.PROCESSING && !document.ocrConfirmedAt && document.status !== DocumentStatus.VERIFIED && document.status !== DocumentStatus.REJECTED && (
                     <form action={processAction}>
-                      <SubmitButton className="button-secondary" pendingLabel="Scanning…">
-                        {process.env.AI_SERVICE_MODE === "providers"
-                          ? "Scan with Gemini"
-                          : process.env.AI_SERVICE_MODE === "remote" ? "Scan with OCR service" : "Preview sample details"}
-                      </SubmitButton>
+                      <SubmitButton className="button-secondary" pendingLabel="Scanning…">Scan</SubmitButton>
                     </form>
+                  )}
+                  {canManage && document.status !== DocumentStatus.PROCESSING && (
+                    <RemoveDocument applicationId={applicationId} documentId={document.id}
+                      filename={document.originalFileName}
+                      appliedIncome={document.type === DocumentType.INCOME_PROOF && !!document.ocrConfirmedAt}
+                      reviewed={!!document.verifiedAt} />
                   )}
                   {canManage && extracted.success && !document.ocrConfirmedAt && document.status === DocumentStatus.PROCESSED && (
                     <form action={confirmAction}>

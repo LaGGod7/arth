@@ -102,6 +102,42 @@ export async function uploadDocumentAction(
   return { message: "Document uploaded securely.", success: true };
 }
 
+export async function removeDocumentAction(applicationId: string, documentId: string): Promise<DocumentActionState> {
+  const user = await requireApplicant();
+  if (typeof applicationId !== "string" || !applicationId || typeof documentId !== "string" || !documentId) {
+    return { message: "Select a document to remove." };
+  }
+  try {
+    await prisma.$transaction(async transaction => {
+      // Claim the exact row before contacting storage. A failed destroy rolls
+      // back the delete so we keep the storage key needed for a retry.
+      const document = await transaction.documentUpload.delete({
+        where: {
+          id: documentId,
+          applicationId,
+          application: { userId: user.id, status: { in: applicantUploadStatuses } },
+          storageProvider: "cloudinary",
+          status: { not: DocumentStatus.PROCESSING },
+        },
+        select: { storageKey: true, storageResourceType: true, storageDeliveryType: true },
+      });
+      await deleteDocumentAsset({
+        publicId: document.storageKey,
+        resourceType: document.storageResourceType,
+        deliveryType: document.storageDeliveryType,
+      });
+    }, { timeout: 15_000 });
+  } catch {
+    return { message: "Removal could not be confirmed. Refresh the page and retry if the file is still listed." };
+  }
+
+  revalidatePath("/applications/new");
+  revalidatePath("/admin");
+  revalidatePath(`/admin/applications/${applicationId}`);
+  revalidatePath("/asha-worker/[caseId]", "page");
+  return { success: true };
+}
+
 export async function processDocumentOcrAction(applicationId: string, documentId: string) {
   const user = await requireApplicant();
   const document = await prisma.documentUpload.findFirst({
