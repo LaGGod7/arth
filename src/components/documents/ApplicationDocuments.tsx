@@ -43,9 +43,6 @@ export function ApplicationDocuments({
         <div>
           <h2 className="text-xl font-bold text-slate-950"><T>Uploaded documents</T></h2>
           <p className="mt-1 text-sm text-slate-600">Track officer decisions and correction reasons for each file.</p>
-          {canManage && process.env.AI_SERVICE_MODE === "providers" && documents.some(d =>
-            (d.type === DocumentType.CASTE_CERTIFICATE || d.type === DocumentType.INCOME_PROOF) && !d.ocrConfirmedAt
-          ) && <p className="mt-1 text-xs text-slate-500">Scan sends the selected certificate to Google Gemini for text extraction.</p>}
         </div>
         <span className="rounded-full bg-slate-100 px-3 py-1 text-sm font-bold text-slate-700">
           {documents.length}
