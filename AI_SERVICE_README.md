@@ -100,7 +100,15 @@ Relevant Prisma destinations are:
 
 ## Certificate OCR
 
-`ocrCertificate()` sends `multipart/form-data` with a binary `file` and a
+In provider mode, configure `AI_SERVICE_MODE=providers`, include `gemini` in
+`AI_PROVIDER_ORDER`, and set `GEMINI_API_KEY` and `GEMINI_MODEL` on the server.
+Use an account approved for sensitive document processing. Test with synthetic
+documents first. The applicant explicitly opts in for each extraction.
+Certificate files go only to Gemini, bypass the shared AI cache, and have a
+45-second provider timeout. Extracted fields require applicant review.
+OCR cannot establish authenticity. Existing failed uploads can use Retry OCR.
+
+In remote mode, `ocrCertificate()` sends `multipart/form-data` with a binary `file` and a
 `doc_type` of exactly `caste` or `income`. The validated response contains the
 document type, name, optional category, optional annual income, optional expiry,
 verification flag, and confidence. OCR output is evidence for review, not an

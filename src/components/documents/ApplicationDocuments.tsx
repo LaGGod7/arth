@@ -75,10 +75,11 @@ export function ApplicationDocuments({
                   </span>
                 </div>
 
-                {extracted.success && (
+                {extracted.success && document.status !== DocumentStatus.FAILED && document.status !== DocumentStatus.PROCESSING && (
                   <dl className="mt-4 grid gap-2 rounded-xl bg-teal-50 p-4 text-sm sm:grid-cols-2">
                     <div><dt className="text-teal-700">Name</dt><dd className="font-bold text-teal-950">{extracted.data.extracted_fields.name || "Not detected"}</dd></div>
-                    <div><dt className="text-teal-700">Confidence</dt><dd className="font-bold text-teal-950">{Math.round(extracted.data.raw_confidence * 100)}%</dd></div>
+                    {extracted.data.extracted_fields.valid_until && <div><dt className="text-teal-700">Valid until</dt><dd>{extracted.data.extracted_fields.valid_until}</dd></div>}
+                    {!document.ocrConfirmedAt && <div className="col-span-full"><dt>Review before confirming</dt><dd>Check each value against your certificate. AI can make mistakes.</dd></div>}
                     {extracted.data.extracted_fields.category && <div><dt className="text-teal-700">Category</dt><dd className="font-bold text-teal-950">{extracted.data.extracted_fields.category}</dd></div>}
                     {extracted.data.extracted_fields.annual_income != null && <div><dt className="text-teal-700"><T>Annual income</T></dt><dd className="font-bold text-teal-950">INR {extracted.data.extracted_fields.annual_income.toLocaleString("en-IN")}</dd></div>}
                   </dl>
@@ -93,13 +94,21 @@ export function ApplicationDocuments({
                     <SubmitButton className="button-secondary" pendingLabel="Opening..."><T>Download</T></SubmitButton>
                   </form>
                   {canManage && supportsOcr && document.status !== DocumentStatus.PROCESSING && !document.ocrConfirmedAt && document.status !== DocumentStatus.VERIFIED && document.status !== DocumentStatus.REJECTED && (
-                    <form action={processAction}>
+                    <form action={processAction} className="space-y-2">
+                      <label className="flex items-start gap-2 text-sm text-slate-700">
+                        <input type="checkbox" required name="ocrConsent" value="yes" className="mt-1" />
+                        {process.env.AI_SERVICE_MODE === "providers"
+                          ? "I agree to send this certificate to Google Gemini to extract details for my review."
+                          : process.env.AI_SERVICE_MODE === "remote"
+                            ? "I agree to send this certificate to the OCR service for extraction."
+                            : "I understand this demo uses sample values."}
+                      </label>
                       <SubmitButton className="button-secondary" pendingLabel="Processing...">
                         {document.status === DocumentStatus.FAILED ? "Retry OCR" : "Extract with AI"}
                       </SubmitButton>
                     </form>
                   )}
-                  {canManage && extracted.success && !document.ocrConfirmedAt && document.status !== DocumentStatus.REJECTED && document.status !== DocumentStatus.VERIFIED && (
+                  {canManage && extracted.success && !document.ocrConfirmedAt && document.status === DocumentStatus.PROCESSED && (
                     <form action={confirmAction}>
                       <SubmitButton pendingLabel="Confirming...">
                         {document.type === DocumentType.INCOME_PROOF

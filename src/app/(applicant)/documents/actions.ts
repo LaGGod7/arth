@@ -6,7 +6,7 @@ import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 
 import { ApplicationStatus, DocumentStatus, DocumentType } from "@/generated/prisma/enums";
-import { getAiService, ocrCertificateResponseSchema } from "@/lib/ai-service";
+import { AiServiceError, getAiService, ocrCertificateResponseSchema } from "@/lib/ai-service";
 import { getCurrentUser, requireApplicant } from "@/lib/auth/guards";
 import { hasAdminAccess } from "@/lib/auth/roles";
 import {
@@ -102,8 +102,9 @@ export async function uploadDocumentAction(
   return { message: "Document uploaded securely.", success: true };
 }
 
-export async function processDocumentOcrAction(applicationId: string, documentId: string) {
+export async function processDocumentOcrAction(applicationId: string, documentId: string, form: FormData) {
   const user = await requireApplicant();
+  if (form.get("ocrConsent") !== "yes") return;
   const document = await prisma.documentUpload.findFirst({
     where: {
       id: documentId,
@@ -116,11 +117,13 @@ export async function processDocumentOcrAction(applicationId: string, documentId
   });
   if (!document || !document.storageFormat) notFound();
 
-  await prisma.documentUpload.update({
-    where: { id: document.id },
+  const claimed = await prisma.documentUpload.updateMany({
+    where: { id: document.id, status: document.status, ocrConfirmedAt: null },
     data: { status: DocumentStatus.PROCESSING, failureReason: null },
   });
+  if (!claimed.count) return;
 
+  let failureReason = "Could not retrieve the uploaded file. Check Download and try again.";
   try {
     const downloadUrl = createDocumentDownloadUrl({
       publicId: document.storageKey,
@@ -129,29 +132,34 @@ export async function processDocumentOcrAction(applicationId: string, documentId
       deliveryType: document.storageDeliveryType,
       filename: document.originalFileName,
     });
-    const response = await fetch(downloadUrl, { cache: "no-store" });
+    const response = await fetch(downloadUrl, { cache: "no-store", signal: AbortSignal.timeout(10_000) });
     if (!response.ok) throw new Error("Stored document could not be read");
     const file = new Blob([await response.arrayBuffer()], { type: document.mimeType });
+    failureReason = "Certificate reading is unavailable. Please retry later.";
     const result = await getAiService().ocrCertificate({
       file,
       filename: document.originalFileName,
       docType: document.type === DocumentType.CASTE_CERTIFICATE ? "caste" : "income",
     });
 
-    await prisma.documentUpload.update({
-      where: { id: document.id },
+    failureReason = "Could not save extracted details. Please retry.";
+    await prisma.documentUpload.updateMany({
+      where: { id: document.id, status: DocumentStatus.PROCESSING },
       data: {
         status: DocumentStatus.PROCESSED,
         extractedData: structuredClone(result),
         failureReason: null,
       },
     });
-  } catch {
-    await prisma.documentUpload.update({
-      where: { id: document.id },
+  } catch (error) {
+    if (error instanceof AiServiceError && ["INVALID_REQUEST", "INVALID_RESPONSE"].includes(error.code)) {
+      failureReason = "Check the certificate type and upload a clear, complete image or PDF.";
+    }
+    await prisma.documentUpload.updateMany({
+      where: { id: document.id, status: DocumentStatus.PROCESSING },
       data: {
         status: DocumentStatus.FAILED,
-        failureReason: "OCR service could not process this document.",
+        failureReason,
       },
     });
   }
@@ -176,10 +184,11 @@ export async function confirmDocumentExtractionAction(applicationId: string, doc
   if (!extracted.success) throw new Error("The extracted data is no longer valid");
 
   await prisma.$transaction(async (transaction) => {
-    await transaction.documentUpload.update({
-      where: { id: document.id },
+    const confirmed = await transaction.documentUpload.updateMany({
+      where: { id: document.id, status: DocumentStatus.PROCESSED, ocrConfirmedAt: null },
       data: { ocrConfirmedAt: new Date() },
     });
+    if (!confirmed.count) return;
     if (
       document.type === DocumentType.INCOME_PROOF &&
       extracted.data.extracted_fields.annual_income != null
