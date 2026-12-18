@@ -73,8 +73,8 @@ export class AiRouter {
   }
 
   async run<T>(options: RunOptions<T>): Promise<RunResult<T>> {
-    const key = options.privateProvider ? null : this.cacheKey(options);
-    const cached = key ? await this.cache.get(key) : undefined;
+    const key = this.cacheKey(options);
+    const cached = await this.cache.get(key);
     if (cached !== undefined) {
       const parsed = options.schema.safeParse(cached);
       if (parsed.success) return { value: parsed.data, provider: "cache", cached: true };
@@ -82,7 +82,6 @@ export class AiRouter {
 
     const attempts: { provider: string; reason: string }[] = [];
     for (const provider of this.providers) {
-      if (options.privateProvider && provider.name !== options.privateProvider) continue;
       if (!provider.configured()) continue;
       if (options.file && !provider.supportsFiles) {
         attempts.push({ provider: provider.name, reason: "cannot read files" });
@@ -97,7 +96,7 @@ export class AiRouter {
           system: options.system,
           user: options.user,
           file: options.file,
-          timeoutMs: options.timeoutMs ?? this.timeoutMs,
+          timeoutMs: this.timeoutMs,
         });
         let json: unknown;
         try {
@@ -116,7 +115,7 @@ export class AiRouter {
           attempts.push({ provider: provider.name, reason: `rejected: ${problem}` });
           continue;
         }
-        if (key) await this.cache.set(key, options.task, provider.name, parsed.data);
+        await this.cache.set(key, options.task, provider.name, parsed.data);
         return { value: parsed.data, provider: provider.name, cached: false };
       } catch (error) {
         const transient = error instanceof ProviderError ? error.transient : true;

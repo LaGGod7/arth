@@ -6,7 +6,7 @@ import { notFound, redirect } from "next/navigation";
 import { z } from "zod";
 
 import { ApplicationStatus, DocumentStatus, DocumentType } from "@/generated/prisma/enums";
-import { AiServiceError, getAiService, ocrCertificateResponseSchema } from "@/lib/ai-service";
+import { reviewedFields, type ReviewFields } from "@/lib/certificate-fields";
 import { getCurrentUser, requireApplicant } from "@/lib/auth/guards";
 import { hasAdminAccess } from "@/lib/auth/roles";
 import {
@@ -102,105 +102,64 @@ export async function uploadDocumentAction(
   return { message: "Document uploaded securely.", success: true };
 }
 
-export async function processDocumentOcrAction(applicationId: string, documentId: string, form: FormData) {
-  const user = await requireApplicant();
-  if (form.get("ocrConsent") !== "yes") return;
-  const document = await prisma.documentUpload.findFirst({
-    where: {
-      id: documentId,
-      applicationId,
-      application: { userId: user.id, status: { in: applicantUploadStatuses } },
-      type: { in: [DocumentType.CASTE_CERTIFICATE, DocumentType.INCOME_PROOF] },
-      ocrConfirmedAt: null,
-      status: { notIn: [DocumentStatus.PROCESSING, DocumentStatus.VERIFIED, DocumentStatus.REJECTED] },
-    },
-  });
-  if (!document || !document.storageFormat) notFound();
-
-  const claimed = await prisma.documentUpload.updateMany({
-    where: { id: document.id, status: document.status, ocrConfirmedAt: null },
-    data: { status: DocumentStatus.PROCESSING, failureReason: null },
-  });
-  if (!claimed.count) return;
-
-  let failureReason = "Could not retrieve the uploaded file. Check Download and try again.";
-  try {
-    const downloadUrl = createDocumentDownloadUrl({
-      publicId: document.storageKey,
-      format: document.storageFormat,
-      resourceType: document.storageResourceType,
-      deliveryType: document.storageDeliveryType,
-      filename: document.originalFileName,
-    });
-    const response = await fetch(downloadUrl, { cache: "no-store", signal: AbortSignal.timeout(10_000) });
-    if (!response.ok) throw new Error("Stored document could not be read");
-    const file = new Blob([await response.arrayBuffer()], { type: document.mimeType });
-    failureReason = "Certificate reading is unavailable. Please retry later.";
-    const result = await getAiService().ocrCertificate({
-      file,
-      filename: document.originalFileName,
-      docType: document.type === DocumentType.CASTE_CERTIFICATE ? "caste" : "income",
-    });
-
-    failureReason = "Could not save extracted details. Please retry.";
-    await prisma.documentUpload.updateMany({
-      where: { id: document.id, status: DocumentStatus.PROCESSING },
-      data: {
-        status: DocumentStatus.PROCESSED,
-        extractedData: structuredClone(result),
-        failureReason: null,
-      },
-    });
-  } catch (error) {
-    if (error instanceof AiServiceError && ["INVALID_REQUEST", "INVALID_RESPONSE"].includes(error.code)) {
-      failureReason = "Check the certificate type and upload a clear, complete image or PDF.";
-    }
-    await prisma.documentUpload.updateMany({
-      where: { id: document.id, status: DocumentStatus.PROCESSING },
-      data: {
-        status: DocumentStatus.FAILED,
-        failureReason,
-      },
-    });
-  }
-
-  revalidatePath(`/applications/new`);
+function editableCertificate(userId: string, applicationId: string, id: string) {
+  return {
+    id, applicationId,
+    application: { userId, status: { in: applicantUploadStatuses } },
+    type: { in: [DocumentType.CASTE_CERTIFICATE, DocumentType.INCOME_PROOF] },
+    ocrConfirmedAt: null,
+    status: { notIn: [DocumentStatus.VERIFIED, DocumentStatus.REJECTED] },
+  };
 }
 
-export async function confirmDocumentExtractionAction(applicationId: string, documentId: string) {
+export async function loadCertificateAction(applicationId: string, documentId: string) {
   const user = await requireApplicant();
   const document = await prisma.documentUpload.findFirst({
-    where: {
-      id: documentId,
-      applicationId,
-      application: { userId: user.id, status: { in: applicantUploadStatuses } },
-      status: DocumentStatus.PROCESSED,
-      ocrConfirmedAt: null,
-    },
-    select: { id: true, type: true, extractedData: true },
+    where: editableCertificate(user.id, applicationId, documentId),
   });
-  if (!document) notFound();
-  const extracted = ocrCertificateResponseSchema.safeParse(document.extractedData);
-  if (!extracted.success) throw new Error("The extracted data is no longer valid");
+  if (!document?.storageFormat) notFound();
+  const url = createDocumentDownloadUrl({
+    publicId: document.storageKey,
+    format: document.storageFormat,
+    resourceType: document.storageResourceType,
+    deliveryType: document.storageDeliveryType,
+    filename: document.originalFileName,
+  });
+  const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(15_000) });
+  if (!response.ok) return null;
+  const bytes = new Uint8Array(await response.arrayBuffer());
+  const mimeType = detectDocumentType(bytes);
+  if (!mimeType || bytes.length > MAX_DOCUMENT_BYTES || mimeType !== document.mimeType) return null;
+  return { bytes, mimeType };
+}
 
-  await prisma.$transaction(async (transaction) => {
+export async function confirmDocumentExtractionAction(applicationId: string, documentId: string, fields: ReviewFields) {
+  const user = await requireApplicant();
+  const where = editableCertificate(user.id, applicationId, documentId);
+  const document = await prisma.documentUpload.findFirst({ where, select: { type: true } });
+  if (!document) return false;
+  const result = reviewedFields(document.type === DocumentType.INCOME_PROOF ? "income" : "caste", fields);
+  if (!result) return false;
+
+  const saved = await prisma.$transaction(async transaction => {
     const confirmed = await transaction.documentUpload.updateMany({
-      where: { id: document.id, status: DocumentStatus.PROCESSED, ocrConfirmedAt: null },
-      data: { ocrConfirmedAt: new Date() },
+      where: { ...where, type: document.type },
+      data: {
+        status: DocumentStatus.PROCESSED, ocrConfirmedAt: new Date(),
+        extractedData: result, failureReason: null,
+      },
     });
-    if (!confirmed.count) return;
-    if (
-      document.type === DocumentType.INCOME_PROOF &&
-      extracted.data.extracted_fields.annual_income != null
-    ) {
-      await transaction.application.updateMany({
-        where: { id: applicationId, userId: user.id },
-        data: { annualIncome: extracted.data.extracted_fields.annual_income },
+    if (!confirmed.count) return false;
+    if (result.extracted_fields.annual_income != null) {
+      await transaction.application.update({
+        where: { id: applicationId, userId: user.id, status: { in: applicantUploadStatuses } },
+        data: { annualIncome: result.extracted_fields.annual_income },
       });
     }
+    return true;
   });
-
-  revalidatePath(`/applications/new`);
+  revalidatePath("/applications/new");
+  return saved;
 }
 
 export async function downloadDocumentAction(documentId: string) {

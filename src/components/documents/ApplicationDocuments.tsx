@@ -1,11 +1,8 @@
 
 import { T } from "@/components/language/LanguageProvider";
 import { DocumentStatus, DocumentType } from "@/generated/prisma/enums";
-import {
-  confirmDocumentExtractionAction,
-  downloadDocumentAction,
-  processDocumentOcrAction,
-} from "@/app/(applicant)/documents/actions";
+import { downloadDocumentAction } from "@/app/(applicant)/documents/actions";
+import { CertificateScanner } from "./CertificateScanner";
 import { ocrCertificateResponseSchema } from "@/lib/ai-service/contracts";
 import { SubmitButton } from "@/components/forms/SubmitButton";
 
@@ -57,8 +54,6 @@ export function ApplicationDocuments({
             const supportsOcr =
               document.type === DocumentType.CASTE_CERTIFICATE ||
               document.type === DocumentType.INCOME_PROOF;
-            const processAction = processDocumentOcrAction.bind(null, applicationId, document.id);
-            const confirmAction = confirmDocumentExtractionAction.bind(null, applicationId, document.id);
             const downloadAction = downloadDocumentAction.bind(null, document.id);
 
             return (
@@ -71,21 +66,20 @@ export function ApplicationDocuments({
                     </p>
                   </div>
                   <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${document.status === DocumentStatus.REJECTED ? "bg-red-100 text-red-800" : document.status === DocumentStatus.VERIFIED ? "bg-teal-100 text-teal-800" : "bg-slate-100 text-slate-700"}`}>
-                    {document.status.replaceAll("_", " ")}
+                    {supportsOcr && (document.status === DocumentStatus.FAILED || document.status === DocumentStatus.PROCESSING) ? "Ready to scan" : document.status.replaceAll("_", " ")}
                   </span>
                 </div>
 
-                {extracted.success && document.status !== DocumentStatus.FAILED && document.status !== DocumentStatus.PROCESSING && (
+                {extracted.success && document.ocrConfirmedAt && (
                   <dl className="mt-4 grid gap-2 rounded-xl bg-teal-50 p-4 text-sm sm:grid-cols-2">
                     <div><dt className="text-teal-700">Name</dt><dd className="font-bold text-teal-950">{extracted.data.extracted_fields.name || "Not detected"}</dd></div>
                     {extracted.data.extracted_fields.valid_until && <div><dt className="text-teal-700">Valid until</dt><dd>{extracted.data.extracted_fields.valid_until}</dd></div>}
-                    {!document.ocrConfirmedAt && <div className="col-span-full"><dt>Review before confirming</dt><dd>Check each value against your certificate. AI can make mistakes.</dd></div>}
                     {extracted.data.extracted_fields.category && <div><dt className="text-teal-700">Category</dt><dd className="font-bold text-teal-950">{extracted.data.extracted_fields.category}</dd></div>}
                     {extracted.data.extracted_fields.annual_income != null && <div><dt className="text-teal-700"><T>Annual income</T></dt><dd className="font-bold text-teal-950">INR {extracted.data.extracted_fields.annual_income.toLocaleString("en-IN")}</dd></div>}
                   </dl>
                 )}
 
-                {document.failureReason && (
+                {document.failureReason && !(supportsOcr && document.status === DocumentStatus.FAILED) && (
                   <p className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-800">{document.status === DocumentStatus.REJECTED ? "Rejection reason: " : "Processing issue: "}{document.failureReason}</p>
                 )}
 
@@ -93,29 +87,12 @@ export function ApplicationDocuments({
                   <form action={downloadAction}>
                     <SubmitButton className="button-secondary" pendingLabel="Opening..."><T>Download</T></SubmitButton>
                   </form>
-                  {canManage && supportsOcr && document.status !== DocumentStatus.PROCESSING && !document.ocrConfirmedAt && document.status !== DocumentStatus.VERIFIED && document.status !== DocumentStatus.REJECTED && (
-                    <form action={processAction} className="space-y-2">
-                      <label className="flex items-start gap-2 text-sm text-slate-700">
-                        <input type="checkbox" required name="ocrConsent" value="yes" className="mt-1" />
-                        {process.env.AI_SERVICE_MODE === "providers"
-                          ? "I agree to send this certificate to Google Gemini to extract details for my review."
-                          : process.env.AI_SERVICE_MODE === "remote"
-                            ? "I agree to send this certificate to the OCR service for extraction."
-                            : "I understand this demo uses sample values."}
-                      </label>
-                      <SubmitButton className="button-secondary" pendingLabel="Processing...">
-                        {document.status === DocumentStatus.FAILED ? "Retry OCR" : "Extract with AI"}
-                      </SubmitButton>
-                    </form>
-                  )}
-                  {canManage && extracted.success && !document.ocrConfirmedAt && document.status === DocumentStatus.PROCESSED && (
-                    <form action={confirmAction}>
-                      <SubmitButton pendingLabel="Confirming...">
-                        {document.type === DocumentType.INCOME_PROOF
-                          ? "Confirm and apply income"
-                          : "Confirm extracted details"}
-                      </SubmitButton>
-                    </form>
+                  {canManage && supportsOcr && !document.ocrConfirmedAt && document.status !== DocumentStatus.VERIFIED && document.status !== DocumentStatus.REJECTED && (
+                    <CertificateScanner
+                      applicationId={applicationId}
+                      documentId={document.id}
+                      kind={document.type === DocumentType.INCOME_PROOF ? "income" : "caste"}
+                    />
                   )}
                   {document.ocrConfirmedAt && (
                     <span className="inline-flex items-center rounded-xl bg-emerald-50 px-3 text-sm font-bold text-emerald-800">

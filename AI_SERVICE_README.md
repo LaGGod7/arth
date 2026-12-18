@@ -29,7 +29,6 @@ output.
 | `POST /scheme-chat` | `chat()` | Scheme Q&A with optional history and dynamic follow-up `suggested_questions` |
 | `POST /extract-applicant-intent` | `extractApplicantIntent()` | Structured applicant facts from a transcript |
 | `POST /recommend-scheme-explainer` | `explainRecommendation()` | Explanation of deterministic candidate results |
-| `POST /ocr-certificate` | `ocrCertificate()` | Multipart caste/income certificate extraction |
 
 The recommendation endpoint is an explainer only. `src/lib/matching.ts` remains
 the authority for hard eligibility and ranking. Callers must calculate eligible
@@ -44,7 +43,6 @@ candidates first and send only those candidates to the explainer.
 | `chat()` | Applicant conversation UI on `/assistant` with interactive quick-reply suggestion chips |
 | `extractApplicantIntent()` | Reviewable form prefill on `/eligibility` |
 | `explainRecommendation()` | “Explain matches” panel above the deterministic shortlist |
-| `ocrCertificate()` | “Extract with AI” action for caste/income uploads on `/applications/new` |
 
 Text actions support English (`en`) and Hindi (`hi`) in the UI. Every action
 rechecks authentication and validates its form data. The recommendation action
@@ -100,25 +98,15 @@ Relevant Prisma destinations are:
 
 ## Certificate OCR
 
-In provider mode, configure `AI_SERVICE_MODE=providers`, include `gemini` in
-`AI_PROVIDER_ORDER`, and set `GEMINI_API_KEY` and `GEMINI_MODEL` on the server.
-Use an account approved for sensitive document processing. Test with synthetic
-documents first. The applicant explicitly opts in for each extraction.
-Certificate files go only to Gemini, bypass the shared AI cache, and have a
-45-second provider timeout. Extracted fields require applicant review.
-OCR cannot establish authenticity. Existing failed uploads can use Retry OCR.
+Income and caste certificates are read in the applicant's browser using Tesseract.js.
+The existing authenticated Cloudinary upload is unchanged. Arth retrieves that stored
+copy for the signed-in owner. PDF.js renders PDFs locally. Workers, WebAssembly and
+English, Kannada and Hindi dictionaries are served by Arth. Run npm run ocr:assets
+after installing dependencies with lifecycle scripts disabled.
 
-In remote mode, `ocrCertificate()` sends `multipart/form-data` with a binary `file` and a
-`doc_type` of exactly `caste` or `income`. The validated response contains the
-document type, name, optional category, optional annual income, optional expiry,
-verification flag, and confidence. OCR output is evidence for review, not an
-automatic approval. File storage and database updates stay in Next.js.
-
-The applicant application page now calls this client for `INCOME_PROOF` and
-`CASTE_CERTIFICATE` uploads. It stores validated OCR JSON on `DocumentUpload`,
-shows the suggested values, and requires an explicit applicant confirmation
-before applying extracted annual income. An officer still reviews the original
-authenticated document independently.
+Only reviewed fields are saved when the applicant confirms. The raw transcript stays
+in the browser. These fields are applicant statements and require officer review.
+Certificate scanning is independent of AI_SERVICE_MODE and has no cloud OCR fallback.
 
 ## Configuration
 
@@ -152,5 +140,5 @@ service.
 - Keep the FastAPI project separate from this repository.
 
 Run `npm test` in this repository after any contract update. The adapter tests
-cover endpoint payloads, response drift, multipart OCR, safe normalization, and
+cover endpoint payloads, response drift, safe normalization, and
 mock/remote interchangeability.

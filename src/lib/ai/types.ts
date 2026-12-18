@@ -39,9 +39,6 @@ export interface AiCache {
 }
 
 export interface RunOptions<T> {
-  /** Restrict sensitive requests to one provider and bypass all shared caches. */
-  privateProvider?: string;
-  timeoutMs?: number;
   task: string;
   /** Bump when a prompt changes so cached answers are not reused. */
   promptVersion: string;

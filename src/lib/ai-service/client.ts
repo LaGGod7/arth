@@ -4,8 +4,6 @@ import {
   extractApplicantIntentRequestSchema,
   healthResponseSchema,
   normalizeApplicantIntent,
-  ocrCertificateResponseSchema,
-  ocrDocumentTypeSchema,
   rawApplicantIntentSchema,
   recommendationRequestSchema,
   recommendationResponseSchema,
@@ -14,7 +12,7 @@ import {
   simplifyTermRequestSchema,
   simplifyTermResponseSchema,
 } from "@/lib/ai-service/contracts";
-import type { AiService, OcrCertificateRequest } from "@/lib/ai-service/types";
+import type { AiService } from "@/lib/ai-service/types";
 
 export type AiServiceErrorCode = "INVALID_REQUEST" | "NETWORK" | "TIMEOUT" | "HTTP" | "INVALID_RESPONSE";
 
@@ -124,17 +122,4 @@ export class RemoteAiService implements AiService {
     });
   }
 
-  async ocrCertificate(input: OcrCertificateRequest) {
-    const docType = ocrDocumentTypeSchema.parse(input.docType);
-    if (!(input.file instanceof Blob) || input.file.size === 0) {
-      throw new AiServiceError("A non-empty certificate file is required", "INVALID_REQUEST");
-    }
-    const formData = new FormData();
-    formData.set("file", input.file, input.filename);
-    formData.set("doc_type", docType);
-    return this.request("/ocr-certificate", ocrCertificateResponseSchema, {
-      method: "POST",
-      body: formData,
-    });
-  }
 }

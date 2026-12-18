@@ -35,6 +35,6 @@ export function getAiService() {
   return service;
 }
 
-export type { AiService, OcrCertificateRequest } from "@/lib/ai-service/types";
+export type { AiService } from "@/lib/ai-service/types";
 export * from "@/lib/ai-service/contracts";
 export { AiServiceError } from "@/lib/ai-service/client";

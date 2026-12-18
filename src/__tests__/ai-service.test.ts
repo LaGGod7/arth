@@ -126,38 +126,6 @@ describe("RemoteAiService", () => {
     expect(result.suggested_questions).toEqual([]);
   });
 
-  it("uses multipart data for certificate OCR without setting content-type manually", async () => {
-    let capturedInit: RequestInit | undefined;
-    const fetchMock = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
-      capturedInit = init;
-      return jsonResponse({
-        doc_type: "income",
-        extracted_fields: {
-          name: "Applicant",
-          category: null,
-          annual_income: 300000,
-          valid_until: null,
-        },
-        income_verified: true,
-        raw_confidence: 0.9,
-      });
-    });
-    const service = new RemoteAiService({
-      baseUrl: "https://ai.example",
-      fetchImpl: fetchMock as typeof fetch,
-    });
-
-    await service.ocrCertificate({
-      file: new Blob(["certificate"], { type: "application/pdf" }),
-      filename: "income.pdf",
-      docType: "income",
-    });
-    expect(capturedInit?.body).toBeInstanceOf(FormData);
-    expect(capturedInit?.headers).toBeUndefined();
-    expect((capturedInit?.body as FormData).get("doc_type")).toBe("income");
-    expect(fetchMock.mock.calls[0][0]).toBe("https://ai.example/ocr-certificate");
-  });
-
   it("rejects a response that drifts from the documented contract", async () => {
     const service = new RemoteAiService({
       baseUrl: "https://ai.example",
