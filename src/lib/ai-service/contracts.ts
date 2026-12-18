@@ -69,7 +69,7 @@ export const ocrCertificateResponseSchema = z.object({
     valid_until: z.string().nullable(),
   }),
   income_verified: z.boolean(),
-  raw_confidence: z.number().min(0).max(1).nullable(),
+  raw_confidence: z.number().min(0).max(1),
 });
 
 export const healthResponseSchema = z.object({ status: z.string() });

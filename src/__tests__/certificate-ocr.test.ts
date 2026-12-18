@@ -1,63 +1,57 @@
-import { expect, it } from "vitest";
-import { readFields, reviewedFields, selectedField } from "@/lib/certificate-fields";
+import { expect, it, vi } from "vitest";
+import { AiRouter } from "@/lib/ai/router";
+import { ProviderAiService } from "@/lib/ai/service";
+import type { CompletionRequest } from "@/lib/ai/types";
 
-it.each([" ", "\n"])("reads the Assam e-District narrative across OCR line breaks (%j)", separator => {
-  const text = [
-    "ANNUAL INCOME CERTIFICATE", "RELATIVE EXAMPLE / HOLDER SAMPLE", "PENSION Rs. 12345",
-    "This is to certify that", "HOLDER SAMPLE son/ daughter/", "wife of RELATIVE EXAMPLE",
-    "Village / Town EXAMPLE whose total annual", "income from PENSION is Rs.",
-    "12345(Rupees Twelve Thousand Three Hundred Forty Five) only.",
-    "This certificate is valid for one year from the date of issue", "Date: 05-10-2021",
-  ].join(separator);
-  expect(readFields(text, "income")).toEqual({ name: "HOLDER SAMPLE", value: "12345", expiry: "" });
+vi.mock("server-only", () => ({}));
+
+const income = {
+  doc_type: "income", name: "Sample Applicant", annual_income: 180000,
+  category: null, valid_until: "2027-03-31", raw_confidence: 0.91,
+};
+const request = {
+  docType: "income" as const, filename: "private.pdf",
+  file: new Blob(["%PDF-fixture"], { type: "application/pdf" }),
+};
+
+function setup(reply: unknown) {
+  const cache = { get: vi.fn(), set: vi.fn() };
+  const other = { name: "other", supportsFiles: true, configured: () => true, complete: vi.fn() };
+  const complete = vi.fn<(request: CompletionRequest) => Promise<string>>().mockResolvedValue(JSON.stringify(reply));
+  const gemini = { ...other, name: "gemini", complete };
+  const service = new ProviderAiService(new AiRouter([other, gemini], { cache }));
+  return { service, complete, cache, other };
+}
+
+it("keeps PDF income results unverified and out of shared caches and other providers", async () => {
+  const { service, complete, cache, other } = setup({ ...income, income_verified: true });
+  const result = await service.ocrCertificate(request);
+  expect(result.income_verified).toBe(false);
+  expect(result.extracted_fields.annual_income).toBe(180000);
+  expect(complete.mock.calls[0][0].file?.base64).toBe(Buffer.from("%PDF-fixture").toString("base64"));
+  expect(JSON.stringify(complete.mock.calls)).not.toContain(request.filename);
+  expect(other.complete).not.toHaveBeenCalled();
+  expect(cache.get).not.toHaveBeenCalled();
+  expect(cache.set).not.toHaveBeenCalled();
 });
 
-it("allows selected values to fill fields without copying the transcript", () => {
-  expect(selectedField("SAMPLE\nNAME", "name", "income")).toBe("SAMPLE NAME");
-  expect(selectedField("Rs. 1,23,456/-", "value", "income")).toBe("123456");
-  expect(selectedField("OBC", "value", "caste")).toBe("OBC");
-  expect(selectedField("1234 5678", "value", "income")).toBe("");
-  expect(selectedField("31/03/2028", "expiry", "income")).toBe("2028-03-31");
+it("reads a JPEG caste certificate without populating income", async () => {
+  const { service } = setup({ ...income, doc_type: "caste", category: "OBC", annual_income: null });
+  const file = new Blob([new Uint8Array([255, 216, 255])], { type: "image/jpeg" });
+  const result = await service.ocrCertificate({ file, docType: "caste", filename: "sample.jpg" });
+  expect(result.extracted_fields).toMatchObject({ category: "OBC", annual_income: null });
 });
 
-it("reads a Kannada certificate with the holder on a separate line", () => {
-  const text = "1. ಅರ್ಜಿದಾರರ ಹೆಸರು:\nಶ್ರೀ ರವಿ ಕುಮಾರ್ ಬಿನ್ ರಾಮ\nವಾರ್ಷಿಕ ಆದಾಯ: ರೂ. ೬,೦೦೦.೦೦\nಮಾನ್ಯತೆ: 31/03/2028";
-  expect(readFields(text, "income")).toEqual({ name: "ರವಿ ಕುಮಾರ್", value: "6000.00", expiry: "2028-03-31" });
+it.each([{}, { ...income, annual_income: -1 }, { ...income, category: "OBC" },
+  { ...income, doc_type: "caste" }, { ...income, valid_until: "2026-02-31" },
+])("rejects missing, inconsistent or invalid fields", async reply => {
+  const { service } = setup(reply);
+  await expect(service.ocrCertificate(request)).rejects.toMatchObject({ code: "INVALID_RESPONSE" });
 });
 
-it("extracts the Hindi applicant separately from the parent", () => {
-  const text = "प्रमाणित किया जाता है कि श्री रवि कुमार पुत्र राम निवासी दिल्ली\nवार्षिक आय: ₹ ६,०००\n३१.०३.२०२८ तक वैध";
-  expect(readFields(text, "income")).toEqual({ name: "रवि कुमार", value: "6000", expiry: "2028-03-31" });
-});
-
-it("supports multilingual category labels and does not use an issue date as expiry", () => {
-  expect(readFields("आवेदक का नाम: सीमा\nजाति का नाम: OBC\nजारी दिनांक: 14/05/2025", "caste"))
-    .toEqual({ name: "सीमा", value: "OBC", expiry: "" });
-  expect(readFields("ಹೆಸರು: ರವಿ\nಪ್ರವರ್ಗ:\n2A\nಮಾನ್ಯತೆ: 31/03/0008", "caste"))
-    .toEqual({ name: "ರವಿ", value: "2A", expiry: "" });
-});
-
-it("extracts Indian currency and expiry without treating certificate numbers as income", () => {
-  const fields = readFields("Certificate No: 3721\nName: Test Holder\nAnnual Income: Rs. 1,80,000/-\nValid until: 31/03/2028", "income");
-  expect(fields).toEqual({ name: "Test Holder", value: "180000", expiry: "2028-03-31" });
-  expect(reviewedFields("income", fields)).toMatchObject({
-    income_verified: false, extracted_fields: { annual_income: 180000, category: null },
-  });
-});
-
-it.each(["Category: OBC", "ಜಾತಿ: OBC", "जाति: OBC"])("only reads explicit category labels (%s)", line => {
-  const fields = readFields("Name: Example\n" + line + "\nAnnual income: 12345", "caste");
-  expect(fields.value).toBe("OBC");
-  expect(reviewedFields("caste", fields)?.extracted_fields.annual_income).toBeNull();
-});
-
-it("leaves ambiguous or absent fields for manual review", () => {
-  expect(readFields("CASTE CERTIFICATE\nName of father: Test", "caste")).toMatchObject({ name: "", value: "" });
-  expect(readFields("ವಾರ್ಷಿಕ ಆದಾಯ: ೧,೮೦,೦೦೦", "income").value).toBe("180000");
-  expect(readFields("Name: Test\nCertificate number: 1234", "income").value).toBe("");
-  expect(readFields("Name: Test\nValid till: 31/02/2027", "caste")).toMatchObject({ value: "", expiry: "" });
-});
-
-it.each(["-1", "", "1e9", "0.001", "1000000000000"])("rejects invalid income %s", value => {
-  expect(reviewedFields("income", { name: "Sample", value, expiry: "" })).toBeNull();
+it("checks the file signature before sending bytes", async () => {
+  const { service, complete } = setup(income);
+  const file = new Blob(["invalid"], { type: "image/jpeg" });
+  await expect(service.ocrCertificate({ ...request, file })).rejects.toMatchObject({ code: "INVALID_REQUEST" });
+  expect(complete).not.toHaveBeenCalled();
 });

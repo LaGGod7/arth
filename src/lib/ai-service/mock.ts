@@ -1,11 +1,12 @@
 import {
   extractApplicantIntentRequestSchema,
   normalizeApplicantIntent,
+  ocrDocumentTypeSchema,
   recommendationRequestSchema,
   schemeChatRequestSchema,
   simplifyTermRequestSchema,
 } from "@/lib/ai-service/contracts";
-import type { AiService } from "@/lib/ai-service/types";
+import type { AiService, OcrCertificateRequest } from "@/lib/ai-service/types";
 import { removeAgePhrases } from "@/lib/voice/spoken-fields";
 
 function parseNumericAmount(text: string): number {
@@ -250,4 +251,18 @@ export class MockAiService implements AiService {
     };
   }
 
+  async ocrCertificate(input: OcrCertificateRequest) {
+    const docType = ocrDocumentTypeSchema.parse(input.docType);
+    return {
+      doc_type: docType,
+      extracted_fields: {
+        name: "Mock Applicant",
+        category: docType === "caste" ? "Mock category — confirm manually" : null,
+        annual_income: docType === "income" ? 240_000 : null,
+        valid_until: null,
+      },
+      income_verified: false,
+      raw_confidence: 0.5,
+    };
+  }
 }

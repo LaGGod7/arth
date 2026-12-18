@@ -22,14 +22,7 @@ const nextConfig: NextConfig = {
     },
   },
   async headers() {
-    return [
-      { source: "/:path*", headers: securityHeaders },
-      // Only the self-hosted OCR workers need WebAssembly compilation.
-      { source: "/ocr/:path*", headers: [{
-        key: "Content-Security-Policy",
-        value: "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self'; worker-src 'self'",
-      }] },
-    ];
+    return [{ source: "/:path*", headers: securityHeaders }];
   },
 };
 
