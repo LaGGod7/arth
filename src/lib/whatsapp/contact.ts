@@ -20,6 +20,8 @@ const labels: Record<string, string> = {
   confirmedOnly: "Confirmed branches only",
 };
 
+export const defaultGreeting = "Hi Arth! I'd like help finding a suitable loan scheme.";
+
 export function contactMessage(root: ParentNode) {
   // Only designated applicant forms participate. Avoid FormData, which also
   // collects hidden action metadata, IDs and files.
@@ -44,7 +46,6 @@ export function contactMessage(root: ParentNode) {
     }
     if (display) details.set(labels[name], [...(details.get(labels[name]) ?? []), display]);
   }
-  const greeting = "Hi Arth! I'd like help finding a suitable loan scheme.";
   const lines = Array.from(details, ([label, values]) => label + ": " + values.join(", "));
-  return lines.length ? greeting + "\n\n" + lines.join("\n") : greeting;
+  return lines.length ? defaultGreeting + "\n\n" + lines.join("\n") : defaultGreeting;
 }
