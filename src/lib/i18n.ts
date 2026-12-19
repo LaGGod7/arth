@@ -1,5 +1,6 @@
 export const languages = { en: "English", kn: "ಕನ್ನಡ", hi: "हिन्दी" } as const;
 import { cashflowMessages, cashflowPatterns } from "@/lib/i18n-cashflow";
+import { voiceMessages } from "@/lib/i18n-voice";
 export type Locale = keyof typeof languages;
 export const LANGUAGE_COOKIE = "arth-language";
 export function isLocale(value: unknown): value is Locale { return typeof value === "string" && Object.hasOwn(languages, value); }
@@ -156,7 +157,7 @@ export const messages: Record<string, readonly [string, string]> = {
   "UPLOADED": ["ಅಪ್‌ಲೋಡ್ ಆಗಿದೆ", "अपलोड किया गया"], "PROCESSING": ["ಪ್ರಕ್ರಿಯೆಯಲ್ಲಿದೆ", "प्रक्रिया जारी है"], "FAILED": ["ವಿಫಲವಾಗಿದೆ", "विफल"],
 };
 
-Object.assign(messages, cashflowMessages);
+Object.assign(messages, cashflowMessages, voiceMessages);
 
 export function translate(locale: Locale, text: string): string {
   if (locale === "en") return text;

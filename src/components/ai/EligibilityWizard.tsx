@@ -175,10 +175,10 @@ export function EligibilityWizard() {
             </div>
             <div>
               <p className="text-xs font-extrabold text-emerald-950">
-                Voice Auto-Fill Applied ({Math.round(voiceAppliedIntent.confidence * 100)}% Accuracy)
+                <T>Voice Auto-Fill Applied</T> ({Math.round(voiceAppliedIntent.confidence * 100)}% <T>Confidence</T>)
               </p>
               <p className="text-[11px] font-medium text-emerald-800">
-                Transcribed from audio in <strong className="uppercase">{voiceAppliedIntent.language}</strong>. Review and confirm the prefilled details below.
+                <T>Recording language</T> · <strong className="uppercase">{voiceAppliedIntent.language}</strong> · <T>Review and confirm the prefilled details below.</T>
               </p>
             </div>
           </div>
@@ -216,7 +216,7 @@ export function EligibilityWizard() {
                 <span className="text-xs font-bold text-[#191917]"><T>Project Category *</T></span>
                 {isVoiceFilled && activeIntent?.projectCategory && (
                   <span className="inline-flex items-center gap-1 rounded-full bg-[#1E3A2B]/10 px-2.5 py-0.5 text-[10px] font-bold text-[#1E3A2B]">
-                    ✓ Auto-filled by Voice
+                    ✓ <T>Auto-filled by Voice</T>
                   </span>
                 )}
               </div>
@@ -240,7 +240,7 @@ export function EligibilityWizard() {
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-[#191917]"><T>Trade or Occupation</T></span>
                 {isVoiceFilled && activeIntent?.trade && (
-                  <span className="text-[10px] font-bold text-[#1E3A2B]">✓ Auto-filled</span>
+                  <span className="text-[10px] font-bold text-[#1E3A2B]">✓ <T>Auto-filled</T></span>
                 )}
               </div>
               <input
@@ -270,7 +270,7 @@ export function EligibilityWizard() {
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-[#191917]"><T>Gender *</T></span>
                 {isVoiceFilled && activeIntent?.suggestedGender && (
-                  <span className="text-[10px] font-bold text-[#1E3A2B]">✓ Suggested by Voice</span>
+                  <span className="text-[10px] font-bold text-[#1E3A2B]">✓ <T>Suggested by Voice</T></span>
                 )}
               </div>
               <select
@@ -299,7 +299,7 @@ export function EligibilityWizard() {
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-[#191917]"><T>Requested Loan Amount (₹)</T></span>
                 {isVoiceFilled && activeIntent?.requestedAmount && (
-                  <span className="text-[10px] font-bold text-[#B85228]">⚡ Extracted</span>
+                  <span className="text-[10px] font-bold text-[#B85228]">⚡ <T>Extracted</T></span>
                 )}
               </div>
               <input
@@ -317,7 +317,7 @@ export function EligibilityWizard() {
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold text-[#191917]"><T>Annual Household Income (₹)</T></span>
                 {isVoiceFilled && activeIntent?.annualIncome && (
-                  <span className="text-[10px] font-bold text-[#B85228]">⚡ Extracted</span>
+                  <span className="text-[10px] font-bold text-[#B85228]">⚡ <T>Extracted</T></span>
                 )}
               </div>
               <input
@@ -336,7 +336,7 @@ export function EligibilityWizard() {
             <label className="flex items-start gap-3 rounded-xl border border-[#1E3A2B]/15 bg-[#FAF6EE] p-3.5">
               <input className="mt-0.5 size-4 rounded border-[#1E3A2B]/30 text-[#1E3A2B] focus:ring-[#1E3A2B]" type="checkbox" required />
               <span className="text-xs font-bold text-[#191917]">
-                I reviewed the AI-suggested gender parameter and confirm the selected value is accurate.
+                <T>I reviewed the AI-suggested gender parameter and confirm the selected value is accurate.</T>
               </span>
             </label>
           )}
