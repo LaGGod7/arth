@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { isDemoWorker } from "@/app/demo/hubli/hosted";
+import { WorkerCard } from "@/app/demo/hubli/WorkerCard";
 import { prisma } from "@/lib/prisma";
 import { requireAshaWorker } from "@/lib/asha/access";
 import { nextAshaAction } from "@/lib/asha/forms";
@@ -25,6 +27,7 @@ export default async function AshaDashboard({ searchParams }: { searchParams: Pr
   ]);
   const href = (pageNumber: number) => "/asha-worker?" + new URLSearchParams({ q: query, filter: filter ?? "", page: String(pageNumber) });
   return <div className="space-y-6">
+    {isDemoWorker(worker.email) && !query && !filter && current === 1 && <WorkerCard />}
     <div className="flex flex-wrap items-center justify-between gap-4"><div><h1 className="text-3xl font-bold"><T>My villagers and applications</T></h1><p className="mt-2 text-sm text-slate-600">Only the villagers you are authorised to assist appear here.</p></div><Link className="button-primary" href="/asha-worker/new"><T>Help a villager</T></Link></div>
     <div className="grid grid-cols-3 gap-3">{[["Drafts", drafts, "drafts"], ["In review", submitted, "submitted"], ["Rejected files", needsAttention, "attention"]].map(([label, count, value]) => <Link key={label} className="panel" href={`/asha-worker?filter=${value}`}><p className="text-sm"><T>{String(label)}</T></p><p className="mt-1 text-2xl font-bold">{count}</p></Link>)}</div>
     <form className="flex flex-wrap gap-3" method="GET"><input className="field min-w-0 flex-1" name="q" defaultValue={query} placeholder="Search villager, phone or village" aria-label="Search villager, phone or village" /><select name="filter" className="field w-auto" defaultValue={filter ?? ""} aria-label="Filter applications"><option value="">All applications</option><option value="drafts">Drafts</option><option value="submitted">Submitted / under review</option><option value="attention">Has rejected documents</option><option value="followups">Follow-ups due today or earlier</option></select><button className="button-secondary" type="submit"><T>Search</T></button><Link className="button-secondary" href="/asha-worker">Clear</Link></form>

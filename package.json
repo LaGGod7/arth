@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "demo:hubli": "node scripts/hubli-demo.mjs",
     "build": "next build",
     "postinstall": "prisma generate",
     "start": "next start",

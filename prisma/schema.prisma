@@ -7,6 +7,15 @@ datasource db {
   provider = "postgresql"
 }
 
+model HubliDemoCase {
+  workerId     String @id @map("worker_id")
+  file         Json
+  pin          String
+  sessionToken String @map("session_token")
+
+  @@map("hubli_demo_cases")
+}
+
 enum UserRole {
   ASHA_WORKER
   APPLICANT
