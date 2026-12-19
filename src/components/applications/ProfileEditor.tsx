@@ -11,7 +11,7 @@ const tags = ["SC", "ST", "OBC", "MINORITY", "STREET_VENDOR", "ARTISAN", "SHG_ME
 export function ProfileEditor({ application }: { application: { id: string; projectCategory: string | null; trade: string | null; age: number | null; gender: string | null; applicantTags: string[]; isNewVenture: boolean | null; requestedAmount: string; annualIncome: string } }) {
   const [state, action, pending] = useActionState(updateEligibilityProfileAction.bind(null, application.id), {});
   const inputClass = "mt-2 block w-full rounded-lg border border-slate-300 p-3";
-  return <form action={action} className="mt-6 space-y-5">
+  return <form data-whatsapp="" action={action} className="mt-6 space-y-5">
     <p className="text-sm text-slate-600">Saving recalculates your matches and clears the current scheme and branch selection. Your documents and practice progress remain saved. Leave an unknown financial amount blank; enter 0 only for actual zero annual income.</p>
     <div className="grid gap-5 sm:grid-cols-2">
       <label><T>Project category</T><input required minLength={2} maxLength={80} list="project-categories" name="projectCategory" defaultValue={application.projectCategory ?? ""} className={inputClass} /><datalist id="project-categories">{["micro-enterprise", "manufacturing", "services", "trading", "agriculture-allied"].map(value => <option key={value} value={value} />)}</datalist></label>

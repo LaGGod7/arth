@@ -11,7 +11,7 @@ export function CreateBusinessForm() {
   const [state, action, pending] = useActionState<BusinessFormState, FormData>(createBusinessAction, {});
   const t = useTranslate();
   return (
-    <form action={action} className="space-y-4">
+    <form data-whatsapp="" action={action} className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="text-sm font-medium">
           <T>Shop or business name</T>

@@ -83,7 +83,7 @@ export function BranchSearchForm({
   }
 
   return (
-    <form ref={formRef} action={action} onSubmit={(event) => {
+    <form data-whatsapp="" ref={formRef} action={action} onSubmit={(event) => {
       event.preventDefault();
       const formData = new FormData(event.currentTarget);
       if (formData.get("confirmedOnly") === "1" && !formData.get("schemeId")) {

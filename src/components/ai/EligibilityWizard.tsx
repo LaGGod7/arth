@@ -124,7 +124,7 @@ export function EligibilityWizard() {
           {intakeMode === "voice" ? (
             <VoiceAutoFill onApply={handleVoiceApply} />
           ) : (
-            <form action={intentAction} className="space-y-4">
+            <form data-whatsapp="" action={intentAction} className="space-y-4">
               <input type="hidden" name="language" value="auto" />
               <div>
                 <p className="text-xs font-bold text-[#1E3A2B]"><T>Describe in any language</T></p>
@@ -194,7 +194,7 @@ export function EligibilityWizard() {
           </button>
         </div>
       )}
-      <form action={profileAction} className="rounded-2xl border border-[#1E3A2B]/15 bg-white/95 p-6 sm:p-8 shadow-sm backdrop-blur-xs space-y-6" key={formVersion}>
+      <form data-whatsapp="" action={profileAction} className="rounded-2xl border border-[#1E3A2B]/15 bg-white/95 p-6 sm:p-8 shadow-sm backdrop-blur-xs space-y-6" key={formVersion}>
         <div className="border-b border-[#1E3A2B]/10 pb-4">
           <span className="text-xs font-extrabold uppercase tracking-[0.18em] text-[#B85228]"><T>Step 1 Verification</T></span>
           <h2 className="mt-1 text-xl font-black text-[#191917]"><T>Verify basic applicant details</T></h2>
