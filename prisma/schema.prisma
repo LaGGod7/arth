@@ -184,6 +184,18 @@ model ChannelPartner {
   @@map("channel_partners")
 }
 
+model HubliCustomerDemo {
+  reference     String      @id
+  applicationId String      @unique @map("application_id")
+  schemeName    String      @map("scheme_name")
+  review        Json
+  revision      Int         @default(0)
+  createdAt     DateTime    @default(now()) @map("created_at")
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+
+  @@map("hubli_customer_demos")
+}
+
 model Application {
   id               String            @id @default(cuid())
   referenceNumber  String            @unique @default(cuid()) @map("reference_number")
@@ -192,6 +204,8 @@ model Application {
   loanSchemeId     String?           @map("loan_scheme_id")
   channelPartnerId String?           @map("channel_partner_id")
   preferredBankId  String?           @map("preferred_bank_id")
+  hubliDemoSelected Boolean          @default(false) @map("hubli_demo_selected")
+  hubliDemo        HubliCustomerDemo?
 
   // Structured output accepted from the external FastAPI AI service. These
   // fields stay nullable until extraction has completed.

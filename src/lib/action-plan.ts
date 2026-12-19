@@ -26,6 +26,7 @@ export interface PlanTask {
 export interface PlanInput extends EligibilityProfile {
   id: string;
   channelPartnerId?: string | null;
+  hubliDemoSelected?: boolean;
   preferredBankId?: string | null;
   loanScheme?: (Scheme & { requiredDocuments: string[] }) | null;
   documents: { type: string; status: string }[];
@@ -58,7 +59,7 @@ export function buildActionPlan(application: PlanInput) {
     required.push({ key: "profile", title: "Complete your eligibility profile", detail: "Provide your project category, requested amount and annual income.", done: complete, manual: false, href: profileHref });
   }
   required.push({ key: "scheme", title: "Choose a suitable scheme", detail: "Read the rule-by-rule explanation before selecting.", done: Boolean(scheme), manual: false, href: `/schemes?applicationId=${encodeURIComponent(application.id)}` });
-  required.push({ key: "branch", title: "Choose a participating branch", detail: "Select a branch with confirmed support for your selected scheme.", done: Boolean(application.channelPartnerId), manual: false, href: `/branches?applicationId=${encodeURIComponent(application.id)}` });
+  required.push({ key: "branch", title: "Choose a participating branch", detail: "Select a branch with confirmed support for your selected scheme.", done: Boolean(application.channelPartnerId || application.hubliDemoSelected), manual: false, href: `/branches?applicationId=${encodeURIComponent(application.id)}` });
   for (const label of [...new Set(scheme?.requiredDocuments ?? [])]) {
     const type = documentTypes[label.trim().toLowerCase()];
     const docs = type ? application.documents.filter(doc => doc.type === type) : [];
@@ -86,11 +87,11 @@ export function compactPreparation(application: PlanInput) {
   const uploaded = documents.filter(task => task.done).length;
   const profileNeedsReview = plan.required.some(task => (task.key === "profile" || task.key.startsWith("eligibility:")) && !task.done);
   const schemeDone = Boolean(application.loanScheme) && !profileNeedsReview;
-  const branchDone = Boolean(application.channelPartnerId || application.preferredBankId);
+  const branchDone = Boolean(application.channelPartnerId || application.preferredBankId || application.hubliDemoSelected);
   const query = `applicationId=${encodeURIComponent(application.id)}`;
   return [
     { key: "scheme", title: "Scheme", done: schemeDone, status: schemeDone ? "✓ Selected" : profileNeedsReview ? "Review answers" : "Not selected", detail: schemeDone ? application.loanScheme!.name : "Complete your answers and select a matching scheme.", href: profileNeedsReview ? `/applications/${encodeURIComponent(application.id)}/profile` : `/schemes?${query}`, action: schemeDone ? "Change" : "Choose scheme" },
-    { key: "branch", title: "Branch", done: branchDone, status: application.channelPartnerId ? "✓ Selected" : application.preferredBankId ? "✓ Preference saved" : "Not selected", detail: application.preferredBankId && !application.channelPartnerId ? "Support confirmation needed before online submission." : branchDone ? "Your branch selection is saved." : "Find nearby branches and save your choice.", href: `/branches?${query}`, action: branchDone ? "Change" : "Choose branch", disabled: !application.loanScheme },
+    { key: "branch", title: "Branch", done: branchDone, status: application.hubliDemoSelected ? "Demo selected" : application.channelPartnerId ? "✓ Selected" : application.preferredBankId ? "✓ Preference saved" : "Not selected", detail: application.preferredBankId && !application.channelPartnerId ? "Support confirmation needed before online submission." : branchDone ? "Your branch selection is saved." : "Find nearby branches and save your choice.", href: `/branches?${query}`, action: branchDone ? "Change" : "Choose branch", disabled: !application.loanScheme },
     { key: "documents", title: "Documents", done: Boolean(application.loanScheme) && documents.length > 0 && uploaded === documents.length, status: !application.loanScheme ? "Choose a scheme first" : documents.length ? `${uploaded === documents.length ? "✓ " : ""}${uploaded} of ${documents.length} required documents matched` : "Check requirements with branch", detail: uploaded === 0 ? "Upload the documents listed below. Existing files count only when their type matches a requirement; some need manual review." : "Matched uploads are ready for review, not yet approved. Add any missing documents below.", href: `/applications/new?${query}#documents`, action: "Manage documents" },
   ];
 }

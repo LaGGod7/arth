@@ -5,6 +5,8 @@ import { notFound } from "next/navigation";
 
 import { searchBranchesAction, selectBranchAction } from "@/app/(applicant)/actions";
 import { BranchMap } from "@/components/BranchMap";
+import { chooseHubliDemo } from "@/app/(applicant)/hubli-actions";
+import { hubliBranch, inHubli } from "@/lib/hubli-demo";
 import { BranchSearchForm } from "@/components/BranchSearchForm";
 import { requireApplicant } from "@/lib/auth/guards";
 import { findNearbyBranches } from "@/lib/branches";
@@ -125,6 +127,17 @@ export default async function BranchesPage({ searchParams }: PageProps) {
             defaultLng={parseBoundedNumber(lng, -180, 180) ?? undefined}
             defaultRadius={radiusKm}
           />
+          {center && !confirmedOnly && inHubli(center.latitude, center.longitude, radiusKm) && (
+            <section className="space-y-3 rounded-xl border border-teal-800/30 bg-teal-50 p-5">
+              <span className="eyebrow">Simulation only · Hubballi, Karnataka</span>
+              <h2 className="text-lg font-bold">{hubliBranch}</h2>
+              <p className="text-sm">Try submission and track a simulated decision. No bank receives your documents or issues a loan.</p>
+              {application?.status === "DRAFT" && application.loanSchemeId ?
+                <form action={chooseHubliDemo.bind(null, application.id, application.loanSchemeId, center.latitude, center.longitude, radiusKm)}>
+                  <button className="button-primary">Choose demo branch</button>
+                </form> : <Link className="font-semibold underline" href="/applications/new">Open your draft and select a scheme</Link>}
+            </section>
+          )}
 
           {!center && candidates.length > 0 && <section className="panel space-y-3" aria-label="Matching places">
             <h2 className="font-bold">Choose your location</h2>

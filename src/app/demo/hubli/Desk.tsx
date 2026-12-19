@@ -1,11 +1,12 @@
 import Link from "next/link";
+import { CustomerInbox } from "./CustomerInbox";
 import { SubmitButton } from "@/components/forms/SubmitButton";
 import { change, signIn, signOut } from "./actions";
 import { Refresh } from "./Refresh";
 import { isOfficer, demoSettings } from "./store";
 import { certificates, labels, schemes, type Case } from "./workflow";
 
-export async function Desk({ officer = false, assisted = false, error }: { officer?: boolean; assisted?: boolean; error?: string }) {
+export async function Desk({ officer = false, assisted = false, error, reference }: { officer?: boolean; assisted?: boolean; error?: string; reference?: string }) {
   const demo = await demoSettings();
   const unlocked = !officer || await isOfficer(demo.session);
   return (
@@ -28,6 +29,10 @@ export async function Desk({ officer = false, assisted = false, error }: { offic
         Simulation · Sample documents only. No bank receives this file or releases funds.
       </p>
       {error && <p role="alert" className="text-red-800">{error === "pin" ? "Incorrect officer PIN." : "Change skipped. Check the current status and try again."}</p>}
+      {officer && unlocked && !demo.local && <>
+        <CustomerInbox search={reference} />
+        <h2 className="text-xl font-bold">ASHA sample case</h2>
+      </>}
       {!unlocked ? (
         <form action={signIn} className="panel mx-auto max-w-md space-y-5">
           <label className="block font-bold">Officer PIN

@@ -52,7 +52,7 @@ export async function updateEligibilityProfileAction(applicationId: string, _sta
   const updated = await prisma.application.updateMany({
     where: { id: applicationId, userId: user.id, status: ApplicationStatus.DRAFT },
     data: { ...profile, trade: profile.trade ?? null, requestedAmount: suggestedRequestedAmount ?? null,
-      annualIncome: suggestedAnnualIncome ?? null, loanSchemeId: null, channelPartnerId: null, preferredBankId: null },
+      annualIncome: suggestedAnnualIncome ?? null, loanSchemeId: null, channelPartnerId: null, preferredBankId: null, hubliDemoSelected: false },
   });
   if (updated.count !== 1) notFound();
   revalidatePath("/applications/new");
@@ -182,7 +182,7 @@ export async function selectSchemeAction(
 
   const result = await prisma.application.updateMany({
     where: { id: applicationId, userId: user.id, status: ApplicationStatus.DRAFT },
-    data: { loanSchemeId: scheme.id, channelPartnerId: null, preferredBankId: null },
+    data: { loanSchemeId: scheme.id, channelPartnerId: null, preferredBankId: null, hubliDemoSelected: false },
   });
   if (result.count !== 1) notFound();
 
@@ -243,7 +243,7 @@ export async function selectBranchAction(
 
   const result = await prisma.application.updateMany({
     where: { id: applicationId, userId: user.id, status: ApplicationStatus.DRAFT, loanSchemeId: application.loanSchemeId },
-    data: { channelPartnerId: branch.id, preferredBankId: null },
+    data: { channelPartnerId: branch.id, preferredBankId: null, hubliDemoSelected: false },
   });
   if (result.count !== 1) notFound();
 
@@ -266,7 +266,7 @@ export async function savePreferredBankAction(applicationId: string, bankId: str
   if (support.get(`BANK:${bankId}`)?.status === "NOT_SUPPORTED") throw new Error("This branch does not support the selected scheme");
   const result = await prisma.application.updateMany({
     where: { id: applicationId, userId: user.id, status: ApplicationStatus.DRAFT, loanSchemeId: application.loanScheme.id },
-    data: { preferredBankId: bankId, channelPartnerId: null },
+    data: { preferredBankId: bankId, channelPartnerId: null, hubliDemoSelected: false },
   });
   if (result.count !== 1) notFound();
   revalidatePath("/applications/new");

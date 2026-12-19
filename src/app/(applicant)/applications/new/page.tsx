@@ -13,6 +13,9 @@ import { DocumentUploadForm } from "@/components/documents/DocumentUploadForm";
 import { EmiCalculator } from "@/components/finance/EmiCalculator";
 import { ApplicationStatus } from "@/generated/prisma/enums";
 import { requireApplicant } from "@/lib/auth/guards";
+import { HubliTracking } from "./HubliTracking";
+import { hubliBranch } from "@/lib/hubli-demo";
+import { labels, type Review } from "@/app/demo/hubli/workflow";
 import { prisma } from "@/lib/prisma";
 
 const INR = new Intl.NumberFormat("en-IN", {
@@ -53,6 +56,7 @@ export default async function NewApplicationPage({
     where: { id: applicationId, userId: user.id },
     include: {
       loanScheme: true,
+      hubliDemo: true,
       preferredBank: { select: { id: true, name: true } },
       planTasks: true,
       competencies: true,
@@ -65,6 +69,12 @@ export default async function NewApplicationPage({
     },
   });
   if (!application) notFound();
+  const demoSelected = application.status === "DRAFT" && application.hubliDemoSelected;
+  const otherDemos = await prisma.hubliCustomerDemo.findMany({
+    where: { application: { userId: user.id }, applicationId: { not: application.id } },
+    select: { applicationId: true, reference: true, review: true },
+    orderBy: { createdAt: "desc" },
+  });
   const reviewedDocuments = application.documents.filter(document => document.status === "REJECTED" || document.status === "VERIFIED")
     .sort((a, b) => (b.verifiedAt?.getTime() ?? 0) - (a.verifiedAt?.getTime() ?? 0));
   const rejectedCount = reviewedDocuments.filter(document => document.status === "REJECTED").length;
@@ -87,7 +97,7 @@ export default async function NewApplicationPage({
         <div className="mt-4 flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 className="text-3xl font-bold tracking-tight text-slate-950"><T>My application</T></h1>
-            <p className="mt-2 text-sm text-slate-600">{application.status.replaceAll("_", " ")}</p>
+            <p className="mt-2 text-sm text-slate-600">{demoSelected ? "Demo application · Original saved as draft" : application.status.replaceAll("_", " ")}</p>
           </div>
 
         </div>
@@ -100,11 +110,19 @@ export default async function NewApplicationPage({
       <dl className="panel grid gap-5 sm:grid-cols-2">
         <div><dt className="text-sm text-slate-500"><T>Scheme</T></dt><dd className="mt-1 font-bold">{application.loanScheme?.name ?? "Not selected"}</dd></div>
         <div><dt className="text-sm text-slate-500"><T>Requested amount</T></dt><dd className="mt-1 font-bold">{principal == null ? "Not entered" : INR.format(principal)}</dd></div>
-        <div><dt className="text-sm text-slate-500"><T>Branch</T></dt><dd className="mt-1 font-bold">{application.channelPartner?.name ?? application.preferredBank?.name ?? <span className="font-medium text-amber-700"><T>Not selected</T></span>}</dd></div>
+        <div><dt className="text-sm text-slate-500"><T>Branch</T></dt><dd className="mt-1 font-bold">{demoSelected ? hubliBranch : application.channelPartner?.name ?? application.preferredBank?.name ?? <span className="font-medium text-amber-700"><T>Not selected</T></span>}</dd></div>
       </dl>
 
 
-      {application.status === ApplicationStatus.DRAFT && (
+      {(demoSelected || application.hubliDemo) && <HubliTracking id={application.id} schemeId={application.loanSchemeId} submission={application.hubliDemo} />}
+      {otherDemos.length > 0 && <details className="panel">
+        <summary className="cursor-pointer font-semibold">Other Hubli demo submissions ({otherDemos.length})</summary>
+        {otherDemos.map(item => <Link key={item.reference} className="mt-2 block underline" href={"/applications/new?applicationId=" + encodeURIComponent(item.applicationId) + "#hubli"}>
+          {item.reference} · {labels[(item.review as Review).stage]}
+        </Link>)}
+      </details>}
+
+      {!demoSelected && application.status === ApplicationStatus.DRAFT && (
         <div className="rounded-xl bg-teal-50 p-4">
           <p className="mb-3 text-sm text-teal-900">{!application.loanSchemeId ? "Next: choose a scheme that fits your needs." : !application.channelPartnerId ? application.preferredBankId ? "Preferred branch saved. Contact the branch to confirm support, or choose a confirmed application partner to submit online." : "Next: select a branch for this scheme." : "Review your documents, then submit when you are ready."}</p>
           {!application.loanSchemeId ? <Link className="button-primary" href={"/schemes?applicationId=" + encodeURIComponent(application.id)}><T>Choose scheme</T></Link> : !application.channelPartnerId ? <Link className="button-primary" href={"/branches?applicationId=" + encodeURIComponent(application.id)}>{application.preferredBankId ? "Review branch choice" : "Choose branch"}</Link> : <form action={submit}><SubmitButton pendingLabel="Submitting…"><T>Submit application</T></SubmitButton></form>}

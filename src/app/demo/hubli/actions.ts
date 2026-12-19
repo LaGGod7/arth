@@ -3,8 +3,25 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { cookieName, demoSettings, isOfficer, updateCase } from "./store";
+import { prisma } from "@/lib/prisma";
+import { reviewDecision, type Review } from "./workflow";
 
 const desk = "/demo/hubli/officer";
+
+export async function decideCustomer(reference: string, revision: number, action: string, data: FormData) {
+  const demo = await demoSettings();
+  if (demo.local || !await isOfficer(demo.session)) redirect(desk);
+  if (typeof reference !== "string" || !Number.isInteger(revision)) redirect(desk);
+  const row = await prisma.hubliCustomerDemo.findUnique({ where: { reference }, select: { review: true, revision: true } });
+  const value = String(data.get("value") ?? "");
+  if (action === "REJECTED" && !["Sample certificate needs correction.", "Sample application is incomplete."].includes(value)) redirect(desk);
+  const next = row && row.revision === revision &&
+    reviewDecision(row.review as Review, action, action === "verify" || action === "REJECTED" ? value : "");
+  const result = next && await prisma.hubliCustomerDemo.updateMany({
+    where: { reference, revision }, data: { review: next, revision: { increment: 1 } },
+  });
+  redirect(desk + "?reference=" + encodeURIComponent(reference) + (result && result.count === 1 ? "" : "&error=changed"));
+}
 
 export async function signIn(data: FormData) {
   const { pin, session } = await demoSettings();

@@ -28,7 +28,7 @@ describe("action plan ownership and validation", () => {
     vi.mocked(getBranchSchemeSupport).mockResolvedValue(new Map());
     vi.mocked(prisma.application.updateMany).mockResolvedValue({ count: 1 });
     await expect(savePreferredBankAction("app", "bank")).rejects.toThrow("saved=branch");
-    expect(prisma.application.updateMany).toHaveBeenCalledWith({ where: { id: "app", userId: "owner", status: "DRAFT", loanSchemeId: "scheme" }, data: { preferredBankId: "bank", channelPartnerId: null } });
+    expect(prisma.application.updateMany).toHaveBeenCalledWith({ where: { id: "app", userId: "owner", status: "DRAFT", loanSchemeId: "scheme" }, data: { preferredBankId: "bank", channelPartnerId: null, hubliDemoSelected: false } });
   });
   it("rejects branches with known unsupported schemes", async () => {
     vi.mocked(prisma.application.findFirst).mockResolvedValue({ loanScheme: { id: "scheme", slug: "sbi-student" } } as never);
